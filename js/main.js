@@ -57,6 +57,7 @@ const game = {
   unlocked: 0,
   fixed: new Set(),
   clutch: 0, throttle: 0, brake: 0, brakeTarget: 0, lean: 0,
+  steerT: 0, steerS: 0, steerAnchor: 0, steerX: 0, slideT: 0, shake: 0,
   pointers: {},
   toast: '', toastUntil: 0, toastKind: 0,
   paused: false,
@@ -326,15 +327,19 @@ function drawRide(dt, now) {
 
   // ===== المشهد ثلاثي الأبعاد =====
   if (S3D) {
+    const kmhNow = bike.kmh();
+    const leanDeg = game.steerS * (9 + Math.min(1, kmhNow / 45) * 15);
     S3D.renderStreet({
-      kmh: bike.kmh(),
-      lean: game.lean * 12,
-      steer: game.lean,
+      kmh: kmhNow,
+      lean: leanDeg,
+      steer: game.steerS,
       dt: dt,
       gear: bike.gear,
       throttle: game.throttle,
       brake: game.brake,
-      engineOn: bike.engineOn
+      engineOn: bike.engineOn,
+      shake: game.shake,
+      hd: game.debugHd
     });
   }
 
@@ -345,6 +350,9 @@ function drawRide(dt, now) {
 }
 
 function drawHud() {
+  if (game.dbgOn && S3D && S3D.getHeading) {
+    text(ctx, 'kmh=' + bike.kmh().toFixed(0) + ' st=' + game.steerS.toFixed(2) + ' hd=' + S3D.getHeading().toFixed(2), W * 0.5, H * 0.30, dp(13), '#fff', 'center', true);
+  }
   const z = game.zones.ride;
   ctx.fillStyle = 'rgba(12,16,22,0.72)';
   roundRect(ctx, z.pause.x, z.pause.y, z.pause.w, z.pause.h, dp(12)); ctx.fill();
@@ -515,6 +523,9 @@ function applyDebugParams() {
     if (q.get('off')) { bike.engineOn = false; bike.rpm = 0; }
     if (q.get('kmh')) bike.speed = parseFloat(q.get('kmh')) / 3.6;
   }
+  game.dbgOn = q.get('dbg') != null;
+  game.debugHd = q.get('hd') != null ? parseFloat(q.get('hd')) : null;
+  if (q.get('steer') != null) { game.steerT = parseFloat(q.get('steer')) || 0; game.steerS = game.steerT; }
   game.debugKmh = q.get('kmh') ? parseFloat(q.get('kmh')) : null;
   if (game.debugKmh != null) game.speedoSmooth = game.debugKmh;
   if (q.get('hold')) {
@@ -567,6 +578,19 @@ function loop(t) {
   if (game.screen === SCREEN.RIDE) {
     if (!game.paused && !game.doneOpen) {
       if (game.debugHold) { game.clutch = 0.55; game.throttle = 0.65; game.brake = 0.85; }
+      game.steerS += (game.steerT - game.steerS) * min(1, dt * 7);
+      game.lean = game.steerS;
+      // زحلقة لو لفّيت جامد على سرعة عالية
+      const kmh0 = bike.kmh();
+      if (Math.abs(game.steerS) > 0.72 && kmh0 > 48) game.slideT += dt; else game.slideT = max(0, game.slideT - dt * 2);
+      if (game.slideT > 0.85) {
+        game.slideT = -2.2;
+        bike.speed *= 0.62;
+        game.shake = 1;
+        toast('العجل زحلق! هدّي السرعة قبل ما تلف', 1, 2200);
+        sound.screech && sound.screech();
+      }
+      game.shake = max(0, game.shake - dt * 2.2);
       bike.update(dt, game.throttle, game.clutch, game.brake, game.lean);
       if (game.debugKmh != null) { bike.speed = game.debugKmh / 3.6; bike.engineOn = true; bike.gear = 4; bike.rpm = 4300; bike.takeEvents(); }
       handleBikeEvents();
@@ -644,8 +668,8 @@ function onDown(e) {
     if (inRect(z.start, x, y)) { game.pointers.start = id; bike.pressStart(); sound.crank(); return; }
     if (inRect(z.up, x, y)) { game.pointers.up = id; bike.shiftUp(); return; }
     if (inRect(z.down, x, y)) { game.pointers.down = id; bike.shiftDown(); return; }
-    // تمايل: اسحب في نص الشاشة
-    if (y > H * 0.12 && y < H * 0.44) { game.pointers.steer = id; game.steerX = x; return; }
+    // توجيه: اسحب في نص الشاشة فوق العدّاد
+    if (y > H * 0.10 && y < H * 0.545) { game.pointers.steer = id; game.steerX = x; game.steerAnchor = x; return; }
     return;
   }
 
@@ -690,8 +714,8 @@ function onMove(e) {
     if (game.pointers.clutch === id) game.clutch = clamp((y - z.clutch.y) / z.clutch.h, 0, 1);
     if (game.pointers.throttle === id) game.throttle = clamp((y - z.throttle.y) / z.throttle.h, 0, 1);
     if (game.pointers.steer === id) {
-      const dx = x - game.steerX;
-      game.lean = clamp(-dx / (W * 0.18), -1, 1);
+      game.steerX = x;
+      game.steerT = clamp((x - game.steerAnchor) / (W * 0.30), -1, 1);
     }
   } else if (game.screen === SCREEN.GARAGE && game.garageDragY != null) {
     garage.onScroll(y - game.garageDragY, W, H, dp);
@@ -707,7 +731,7 @@ function onUp(e) {
   if (game.pointers.start === id) { game.pointers.start = null; bike.releaseStart(); }
   if (game.pointers.up === id) game.pointers.up = null;
   if (game.pointers.down === id) game.pointers.down = null;
-  if (game.pointers.steer === id) { game.pointers.steer = null; game.lean = 0; }
+  if (game.pointers.steer === id) { game.pointers.steer = null; game.steerT = 0; }
   if (game.screen === SCREEN.GARAGE) game.garageDragY = null;
 }
 

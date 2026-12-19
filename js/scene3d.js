@@ -1072,6 +1072,8 @@ const CAM = {
   ly: Q.get('ly') ? parseFloat(Q.get('ly')) : (VIEW === 'fp' ? 0.86 : 0.92)
 };
 
+let headAng = 0;
+export function getHeading() { return headAng; }
 export function renderStreet(o) {
   if (!ready) return;
   const s = street;
@@ -1089,6 +1091,26 @@ export function renderStreet(o) {
   // توجيه
   const steer = (o.steer || 0) * 0.30;
   if (PT.steer) PT.steer.rotation.y = lerp(PT.steer.rotation.y, steer, Math.min(1, dt * 8));
+
+  // لفّة حقيقية: العالم بيلف حوالين الموتوسيكل فتبان الطريق كأنها بتلوى
+  const steerIn = clamp(o.steer || 0, -1, 1);
+  const turnRate = 1.15 / (1 + kmh / 30);
+  if (o.hd != null) headAng = o.hd;
+  else {
+    headAng = clamp(headAng + steerIn * turnRate * dt, -0.19, 0.19);
+    headAng *= Math.exp(-dt * 1.05);
+  }
+  s.world.rotation.y = -headAng;
+  s.world.position.x = Math.sin(headAng) * 2.2;
+
+  // اهتزاز بسيط لو العجل زحلق
+  const sh = o.shake || 0;
+  if (sh > 0.01) {
+    const k = sh * 9;
+    renderer.domElement.style.transform = 'translate(' + ((Math.random() - 0.5) * k).toFixed(1) + 'px,' + ((Math.random() - 0.5) * k).toFixed(1) + 'px)';
+  } else if (renderer.domElement.style.transform) {
+    renderer.domElement.style.transform = '';
+  }
 
   // ميل الموتوسيكل
   camLean = lerp(camLean, lean, Math.min(1, dt * 5));
@@ -1113,6 +1135,7 @@ export function renderStreet(o) {
       CAM.z + Math.cos(camLean) * 0.04
     );
     cam.lookAt(new THREE.Vector3(Math.sin(camLean) * -2.4, CAM.ly - Math.abs(camLean) * 0.55, -9));
+    cam.rotation.y += -headAng * 0.38;
     cam.rotation.z = -camLean * 0.62;
   } else {
     cam.position.set(
@@ -1121,6 +1144,7 @@ export function renderStreet(o) {
       CAM.z + speedPull + Math.cos(camLean) * 0.1
     );
     cam.lookAt(new THREE.Vector3(Math.sin(camLean) * -1.6, CAM.ly, -6.5));
+    cam.rotation.y += -headAng * 0.38;
     cam.rotation.z = -camLean * 0.42;
   }
 
@@ -1195,3 +1219,69 @@ export function anchor(name) {
 }
 
 export function isReady() { return ready; }
+
+// ===== ورشة الصيانة: البوجيه على الموتور =====
+let benchPlug = null, benchCap = null, benchIns = null, benchHex = null, benchCam = null;
+function benchBuild() {
+  if (benchPlug || !ready) return;
+  const g = garage.bike.group;
+  const grp = new THREE.Group();
+  grp.position.set(0.03, 0.575, 0.05);
+  const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.9, roughness: 0.3 });
+  const dirty = new THREE.MeshStandardMaterial({ color: 0x3a3630, metalness: 0.4, roughness: 0.85 });
+  benchHex = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 6), steel);
+  benchHex.position.y = 0.025; grp.add(benchHex);
+  benchIns = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.026, 0.085, 12), dirty);
+  benchIns.position.y = 0.09; grp.add(benchIns);
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.045, 8), steel);
+  tip.position.y = 0.155; grp.add(tip);
+  benchCap = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.05, 0.062), new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.75 }));
+  benchCap.position.y = 0.185; grp.add(benchCap);
+  g.add(grp);
+  benchPlug = grp;
+  benchPlug.userData.ins = benchIns;
+  benchPlug.userData.clean = new THREE.MeshStandardMaterial({ color: 0xf0ece2, metalness: 0.1, roughness: 0.55 });
+  benchPlug.userData.dirty = dirty;
+}
+
+export function benchSet(s) {
+  benchBuild();
+  if (!benchPlug) return;
+  const st = s || {};
+  benchPlug.rotation.y = st.rot || 0;
+  benchPlug.position.y = 0.575 + (st.lift || 0);
+  benchPlug.position.x = 0.03 + (st.side || 0);
+  if (benchCap) benchCap.visible = st.capOn !== false;
+  benchIns.material = st.clean ? benchPlug.userData.clean : benchPlug.userData.dirty;
+}
+
+export function renderBench(o) {
+  if (!ready) return;
+  benchBuild();
+  const g = garage;
+  g.bike.group.rotation.y = -0.55;
+  const cam = benchCam = g.camera;
+  const W = renderer.domElement.clientWidth || window.innerWidth;
+  const H = renderer.domElement.clientHeight || window.innerHeight;
+  cam.aspect = W / H;
+  cam.fov = 42;
+  cam.position.set(0.62, 0.92, 0.78);
+  cam.lookAt(0.0, 0.60, 0.05);
+  cam.updateProjectionMatrix();
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, W, H);
+  renderer.setScissor(0, 0, W, H);
+  renderer.render(g.scene, cam);
+  if (Q.get('dbg')) {
+    const p = benchProject(W, H);
+    document.title = 'plugx=' + Math.round(p.x) + ' plugy=' + Math.round(p.y) + ' W=' + W + ' H=' + H;
+  }
+}
+
+export function benchProject(W, H) {
+  if (!benchPlug || !benchCam) return { x: (W || 0) * 0.5, y: (H || 0) * 0.45 };
+  const v = new THREE.Vector3();
+  benchPlug.localToWorld(v.set(0, 0.10, 0));
+  v.project(benchCam);
+  return { x: (v.x * 0.5 + 0.5) * (W || window.innerWidth), y: (1 - (v.y * 0.5 + 0.5)) * (H || window.innerHeight) };
+}
