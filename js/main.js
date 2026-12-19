@@ -528,11 +528,11 @@ function applyDebugParams() {
       const z = game.zones.ride;
       if (!z || !z.clutch) return;
       clearInterval(iv);
-      want.split(',').forEach((nm, k) => {
+      want.split(',').forEach((nm, k) => setTimeout(() => {
         const r = z[nm];
         if (!r) return;
         try { onDown({ preventDefault() {}, clientX: r.x + r.w / 2, clientY: r.y + (nm === 'clutch' || nm === 'throttle' ? r.h * 0.75 : r.h / 2), pointerId: 77 + k }); } catch (e) { window.__tapErr = String(e); }
-      });
+      }, k * 900));
     }, 400);
   }
   if (q.get('dbg')) {
