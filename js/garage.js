@@ -78,7 +78,7 @@ class Garage {
   draw(ctx, w, h, img, dp) {
     this.photoH = h * 0.50;
     ctx.fillStyle = '#0a0c10';
-    ctx.fillRect(0, 0, w, h);
+    ctx.fillRect(0, this.photoH, w, h - this.photoH);
 
     if (img) {
       const scale = Math.max(w / img.width, this.photoH / img.height);

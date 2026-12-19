@@ -168,13 +168,13 @@ class Cockpit {
   // ===== العدّاد =====
   drawSpeedo(ctx, w, h, kmh, gear, gearLabel, smooth) {
     const r = w * 0.195;
-    const cx = w * 0.5, cy = h * 0.556;
+    const cx = w * 0.5, cy = h * 0.505;
     const maxKmh = 140;
     const ang = (v) => (135 + clamp(v / maxKmh, 0, 1) * 270) * Math.PI / 180;
 
     ctx.save();
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = '#0b1118'; ctx.fill();
+    ctx.fillStyle = 'rgba(9,14,20,0.92)'; ctx.fill();
     const gg = ctx.createRadialGradient(cx, cy - r * 0.35, 1, cx, cy - r * 0.35, r * 1.15);
     gg.addColorStop(0, 'rgba(150,175,200,0.16)');
     gg.addColorStop(1, 'rgba(0,0,0,0)');

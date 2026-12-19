@@ -70,6 +70,7 @@ const game = {
 };
 
 let canvas, ctx, W = 0, H = 0, DPR = 1;
+let S3D = null;
 let world, cockpit, garage, bike, sound;
 let roadCanvas, roadCtx, roadImg, roadW = 0, roadH = 0;
 const dp = (v) => v;   // ١dp = ١px في المتصفح
@@ -103,8 +104,12 @@ function loadImage(src) {
 
 async function boot() {
   canvas = document.getElementById('c');
-  ctx = canvas.getContext('2d', { alpha: false });
+  ctx = canvas.getContext('2d', { alpha: true });
   resize();
+  try {
+    S3D = await import('./scene3d.js');
+    if (!S3D.init(document.getElementById('gl'))) S3D = null;
+  } catch (e) { console.warn('3d', e); S3D = null; const pe=document.getElementById('err'); pe.style.display='block'; pe.textContent += '3D: ' + (e && e.message || e) + '\n'; }
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 120));
 
@@ -147,6 +152,7 @@ function resize() {
   roadCanvas.width = roadW; roadCanvas.height = roadH;
   roadCtx = roadCanvas.getContext('2d');
   roadImg = roadCtx.createImageData(roadW, roadH);
+  if (S3D) S3D.resize(W, H);
 }
 
 // ================== أدوات ==================
@@ -276,44 +282,21 @@ function inRect(r, x, y) { return x >= r.x && x <= r.x + r.w && y >= r.y && y <=
 
 function drawRide(dt, now) {
   const z = layoutRide();
-  const focal = H * 0.78;
-  const view = {
-    focal, horizon: H * 0.395, camH: 1.25,
-    travel: bike.dist, posX: bike.posX, heading: bike.heading,
-    curve: game.mode === 1 ? Math.sin(bike.dist * 0.0035) * 0.0016 : 0
-  };
 
-  if (world.ready && roadImg) {
-    const sc = roadH / H;
-    world.render(roadImg, roadW, roadH, { ...view, focal: focal * sc, horizon: view.horizon * sc });
-    roadCtx.putImageData(roadImg, 0, 0);
+  // ===== المشهد ثلاثي الأبعاد =====
+  if (S3D) {
+    S3D.renderStreet({
+      kmh: bike.kmh(),
+      lean: game.lean * 12,
+      steer: game.lean,
+      dt: dt,
+      gear: bike.gear,
+      throttle: game.throttle,
+      brake: game.brake,
+      engineOn: bike.engineOn
+    });
   }
 
-  ctx.save();
-  ctx.translate(W * 0.5, H * 0.5);
-  ctx.rotate(-game.lean * 13 * Math.PI / 180);
-  ctx.scale(1.06, 1.06);
-  ctx.translate(-W * 0.5, -H * 0.5);
-  if (roadCanvas) ctx.drawImage(roadCanvas, 0, 0, W, H);
-  cockpit.drawWorld2D(ctx, W, H, view, bike.dist);
-  ctx.restore();
-
-  cockpit.drawStreet(ctx, W, H, view, bike.dist);
-  cockpit.drawPoles(ctx, W, H, view, bike.dist);
-
-  // دوّب لقاء الطريق بالمدينة
-  const hz = view.horizon;
-  const bTop = hz - H * 0.035, bBot = hz + H * 0.085;
-  const bg = ctx.createLinearGradient(0, bTop, 0, bBot);
-  bg.addColorStop(0, 'rgba(138,124,108,0)');
-  bg.addColorStop(0.35, 'rgba(138,124,108,0.84)');
-  bg.addColorStop(0.55, 'rgba(140,126,110,0.47)');
-  bg.addColorStop(1, 'rgba(143,129,112,0)');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, bTop, W, bBot - bTop);
-
-  cockpit.drawCockpit(ctx, W, H, { shakeX: 0, shakeY: 0 });
-  cockpit.drawEffects(ctx, W, H, bike.kmh(), now);
   drawHud();
   drawControls();
   cockpit.drawSpeedo(ctx, W, H, bike.kmh(), bike.gear, bike.gearLabel(), game.speedoSmooth);
@@ -370,24 +353,33 @@ function partGlow(cx, cy, rx, ry, color, strength) {
 function drawControls() {
   const z = game.zones.ride;
 
-  // ===== الدبرياج: الذراع الشمال (الصورة) =====
-  const cgx = W * 0.075, cgy = H * 0.712;
-  partGlow(cgx, cgy, W * 0.115, H * 0.062, [255, 122, 47], game.pointers.clutch != null ? 1 : 0);
-  if (game.pointers.clutch != null) label('دبرياج', dp(60), cgy + H * 0.075, [255, 176, 128]);
+  const A = (n, dx, dy) => {
+    const a = S3D && S3D.anchor ? S3D.anchor(n) : null;
+    return a ? { x: a.x + (dx || 0), y: a.y + (dy || 0) } : null;
+  };
+  const aClutch = A('clutch') || { x: W * 0.24, y: H * 0.78 };
+  const aThrottle = A('throttle') || { x: W * 0.76, y: H * 0.78 };
+  const aBrake = A('brake') || { x: W * 0.78, y: H * 0.74 };
+  const aStart = A('start') || { x: W * 0.68, y: H * 0.77 };
+
+  // ===== الدبرياج: الذراع الشمال =====
+  const cgx = aClutch.x, cgy = aClutch.y;
+  partGlow(cgx, cgy, W * 0.085, H * 0.038, [255, 122, 47], game.pointers.clutch != null ? 1 : 0);
+  if (game.pointers.clutch != null) label('دبرياج', cgx - dp(46), cgy + dp(40), [255, 176, 128]);
 
   // ===== البنزين: المقبض اليمين =====
-  const tgx = W * 0.945, tgy = H * 0.735;
-  partGlow(tgx, tgy, W * 0.085, H * 0.058, [56, 214, 160], game.pointers.throttle != null ? 1 : 0);
-  if (game.pointers.throttle != null) label('بنزين', W - dp(46), tgy + H * 0.072, [150, 240, 200]);
+  const tgx = aThrottle.x, tgy = aThrottle.y;
+  partGlow(tgx, tgy, W * 0.075, H * 0.034, [56, 214, 160], game.pointers.throttle != null ? 1 : 0);
+  if (game.pointers.throttle != null) label('بنزين', tgx + dp(46), tgy + dp(40), [150, 240, 200]);
 
   // ===== الفرامل: الرافعة اليمين =====
-  const bgx = W * 0.885, bgy = H * 0.678;
-  partGlow(bgx, bgy, W * 0.105, H * 0.045, [255, 90, 60], game.pointers.brake != null ? 1 : 0);
-  if (game.pointers.brake != null) label('فرامل', W - dp(46), bgy - H * 0.048, [255, 160, 140]);
+  const bgx = aBrake.x, bgy = aBrake.y;
+  partGlow(bgx, bgy, W * 0.08, H * 0.03, [255, 90, 60], game.pointers.brake != null ? 1 : 0);
+  if (game.pointers.brake != null) label('فرامل', bgx + dp(52), bgy - dp(16), [255, 160, 140]);
 
   // ===== المارش =====
-  const sxc = z.start.x + z.start.w / 2, syc = z.start.y + z.start.h / 2;
-  const sr = min(z.start.w, z.start.h) * 0.44;
+  const sxc = aStart.x - dp(26), syc = aStart.y + dp(16);
+  const sr = dp(15);
   const pressed = game.pointers.start != null;
   ctx.fillStyle = 'rgba(18,22,28,0.82)';
   ctx.beginPath(); ctx.arc(sxc, syc, sr, 0, Math.PI * 2); ctx.fill();
@@ -467,6 +459,7 @@ function loop(t) {
   game.lastT = now;
   dt = Math.min(dt, 0.05);
 
+  ctx.clearRect(0, 0, W, H);
   if (game.screen === SCREEN.RIDE) {
     if (!game.paused && !game.doneOpen) {
       if (game.debugHold) { game.clutch = 0.55; game.throttle = 0.65; game.brake = 0.85; }
@@ -490,7 +483,8 @@ function loop(t) {
   } else if (game.screen === SCREEN.HELP) {
     drawHelp();
   } else if (game.screen === SCREEN.GARAGE) {
-    garage.draw(ctx, W, H, game.imgs.garage, dp);
+    if (S3D) S3D.renderGarage({ spin: garage.panelOpen ? -0.25 : 0, t: now * 0.001, close: /(^|[?&])close=1/.test(location.search) });
+    garage.draw(ctx, W, H, null, dp);
     drawToast(now);
   }
   requestAnimationFrame(loop);
