@@ -108,7 +108,8 @@ async function boot() {
   resize();
   try {
     S3D = await import('./scene3d.js');
-    if (!S3D.init(document.getElementById('gl'))) S3D = null;
+    const ok = await S3D.init(document.getElementById('gl'));
+    if (!ok) S3D = null;
   } catch (e) { console.warn('3d', e); S3D = null; const pe=document.getElementById('err'); pe.style.display='block'; pe.textContent += '3D: ' + (e && e.message || e) + '\n'; }
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 120));

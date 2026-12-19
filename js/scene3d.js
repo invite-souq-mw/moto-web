@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { GLTFLoader } from '../vendor/GLTFLoader.js';
+import { KTX2Loader } from '../vendor/KTX2Loader.js';
+import { MeshoptDecoder } from '../vendor/meshopt_decoder.module.js';
 
 // ================== أدوات ==================
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -400,6 +403,63 @@ function makeBike(paintHex, withRider) {
   return { group: g, parts: P };
 }
 
+// ================== موديل الموتوسيكل (CC0) ==================
+let bikeGLB = null;
+
+function loadBikeModel(url) {
+  return new Promise((res) => {
+    try {
+      const loader = new GLTFLoader();
+      try {
+        const ktx2 = new KTX2Loader().setTranscoderPath('./vendor/basis/').detectSupport(renderer);
+        loader.setKTX2Loader(ktx2);
+        loader.setMeshoptDecoder(MeshoptDecoder);
+      } catch (e) { }
+      loader.load(url || './assets/models/sport_lod1.glb', (g) => res(g), undefined, (e) => {
+        const pe = document.getElementById('err');
+        if (pe) { pe.style.display = 'block'; pe.textContent += 'GLB: ' + (e && e.message || e) + '\n'; }
+        res(null);
+      });
+    } catch (e) { res(null); }
+  });
+}
+
+// عمل نسخة من الموديل وربط الأجزاء المتحركة
+function makeBikeInstance() {
+  if (!bikeGLB) return null;
+  const root = bikeGLB.scene.clone(true);
+  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = true; } });
+  const g = new THREE.Group();
+  root.rotation.y = Math.PI;   // الموديل بيبص على +Z — نلفّه عشان يبص على -Z زي الطريق
+  g.add(root);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = new THREE.Vector3(); box.getSize(size);
+  const center = new THREE.Vector3(); box.getCenter(center);
+  // الموديل طوله على Z — نضبطه على الأرض ونوسّطه
+  root.position.y -= box.min.y;
+  root.position.x -= center.x;
+  root.position.z -= center.z;
+  const found = [];
+  root.traverse((o) => { if (o.name) found.push(o.name); });
+  const pe = document.getElementById('err');
+  if (pe && Q.get('names')) { pe.style.display = 'block'; pe.textContent += 'NODES: ' + found.join(' | ') + '\n'; }
+  const pick = (...names) => { for (const n of names) { const o = root.getObjectByName(n); if (o) return o; } return null; };
+  const parts = {
+    steer: pick('fork', 'handlebar'),
+    frontWheel: pick('wheel_F', 'wheel-front'),
+    rearWheel: pick('wheel_R', 'wheel-rear'),
+    stand: pick('kickstand', 'side-stand')
+  };
+  if (parts.stand) parts.stand.visible = false;
+  if (Q.get('names')) {
+    const pe = document.getElementById('err');
+    const wp = (o) => { if (!o) return 'none'; const v = new THREE.Vector3(); o.getWorldPosition(v); return v.toArray().map(n=>n.toFixed(2)).join(','); };
+    const bb = new THREE.Box3().setFromObject(root);
+    if (pe) { pe.style.display='block'; pe.textContent += 'STEER ' + wp(parts.steer) + ' FW ' + wp(parts.frontWheel) + ' RW ' + wp(parts.rearWheel) + ' bbox ' + bb.min.toArray().map(n=>n.toFixed(2)).join(',') + ' / ' + bb.max.toArray().map(n=>n.toFixed(2)).join(',') + '\n'; }
+  }
+  return { group: g, parts, size, root };
+}
+
 // ================== الشارع ==================
 const ROAD_HALF = 4.4;
 const WALK_W = 3.2;
@@ -422,10 +482,26 @@ function buildStreet() {
   ground.receiveShadow = true;
   world.add(ground);
 
+  // بيئة صغيرة للانعكاس الخفيف على الأسفلت
+  const envTex = (function () {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+    const g = cv.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, '#6f9ccc'); gr.addColorStop(0.42, '#cfd7dd');
+    gr.addColorStop(0.52, '#e6dcc8'); gr.addColorStop(0.56, '#4a4741');
+    gr.addColorStop(1, '#22201d');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
+    const t = new THREE.CanvasTexture(cv);
+    t.mapping = THREE.EquirectangularReflectionMapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+
   const roadTex = asphaltTexture();
   roadTex.repeat.set(3, 70);
   const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_HALF * 2, 420),
-    new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.94, metalness: 0.03 }));
+    new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.62, metalness: 0.12,
+      envMap: envTex, envMapIntensity: 0.55 }));
   road.rotation.x = -Math.PI / 2;
   road.receiveShadow = true;
   world.add(road);
@@ -516,6 +592,85 @@ function buildStreet() {
     }
   }
 
+  // محلات في الدور الأرضي + مظلات + لوحات
+  const shopColors = [0x1f6f5a, 0x8a3b2a, 0x2a4a72, 0x6a4a1e, 0x3a3f46];
+  for (let i = 0; i < 10; i++) {
+    const sx = i % 2 ? 1 : -1;
+    const zz = -6 - i * 22;
+    const grp = new THREE.Group();
+    const front = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.4, 5.2), mat(0x2a2d31, 0.85, 0.1));
+    front.position.set(sx * (ROAD_HALF + WALK_W - 0.2), 1.25, 0);
+    grp.add(front);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.5, 4.4),
+      new THREE.MeshStandardMaterial({ color: 0x9fc4d6, roughness: 0.15, metalness: 0.6, emissive: 0x233b46, emissiveIntensity: 0.6 }));
+    glass.position.set(sx * (ROAD_HALF + WALK_W - 0.36), 1.35, 0);
+    grp.add(glass);
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 4.8), mat(shopColors[i % shopColors.length], 0.75, 0.1));
+    awning.position.set(sx * (ROAD_HALF + WALK_W - 0.85), 2.35, 0);
+    awning.rotation.z = sx * 0.12;
+    grp.add(awning);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, 3.2),
+      new THREE.MeshStandardMaterial({ color: 0x1a1c1f, emissive: 0xffb060, emissiveIntensity: 0.55, roughness: 0.5 }));
+    sign.position.set(sx * (ROAD_HALF + WALK_W - 0.42), 2.85, 0);
+    grp.add(sign);
+    grp.position.z = zz;
+    world.add(grp);
+    movers.push(grp);
+  }
+
+  // إشارة مرور
+  const tlGroup = new THREE.Group();
+  const tlPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.4, 7), mat(0x2b3035, 0.6, 0.6));
+  tlPole.position.y = 1.7;
+  tlGroup.add(tlPole);
+  const tlBox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.62, 0.2), mat(0x181a1d, 0.7, 0.3));
+  tlBox.position.set(0, 3.1, 0.1);
+  tlGroup.add(tlBox);
+  const bulbs = [[0xff3b2f, 3.32], [0xffb020, 3.1], [0x2fd06a, 2.88]];
+  bulbs.forEach(([col, y], idx) => {
+    const b = new THREE.Mesh(new THREE.CircleGeometry(0.065, 12),
+      new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: idx === 2 ? 1.6 : 0.15, roughness: 0.4 }));
+    b.position.set(0, y, 0.205);
+    tlGroup.add(b);
+  });
+  tlGroup.position.set(ROAD_HALF + 0.9, 0, -34);
+  world.add(tlGroup);
+  movers.push(tlGroup);
+
+  // مطبات
+  for (let i = 0; i < 3; i++) {
+    const bump = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, ROAD_HALF * 2 - 0.6, 10, 1, false, 0, Math.PI),
+      mat(0x4a4a4c, 0.95, 0.02));
+    bump.rotation.z = Math.PI / 2;
+    bump.position.set(0, 0.02, -46 - i * 60);
+    world.add(bump);
+    movers.push(bump);
+  }
+
+  // ناس واقفة على الرصيف
+  const skin = [0x9a6b4a, 0x7a5138, 0xc59a76];
+  const shirt = [0x2d4f7a, 0x7a2f2a, 0x3a5f45, 0x54595f, 0x8a6a2a];
+  for (let i = 0; i < 9; i++) {
+    const sx = i % 2 ? 1 : -1;
+    const person = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.62, 4, 8), mat(shirt[i % shirt.length], 0.9, 0.02));
+    body.position.y = 0.95;
+    person.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), mat(skin[i % skin.length], 0.9, 0.02));
+    head.position.y = 1.45;
+    person.add(head);
+    for (const lx of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.5, 3, 6), mat(0x23262b, 0.9, 0.02));
+      leg.position.set(lx * 0.08, 0.4, 0);
+      person.add(leg);
+    }
+    person.position.set(sx * (ROAD_HALF + rand(0.9, WALK_W - 0.4)), 0.16, -8 - i * 17 + rand(-3, 3));
+    person.rotation.y = rand(0, 6.28);
+    person.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+    world.add(person);
+    movers.push(person);
+  }
+
   // عربيات واقفة على الرصيف (بسيطة بس بتدي حياة)
   const carColors = [0x9a9ea4, 0x2a3b52, 0x7a2a24, 0xd8d5cc, 0x3c4a3f];
   for (let i = 0; i < 8; i++) {
@@ -560,7 +715,7 @@ function buildStreet() {
   scene.add(fill);
   scene.add(fill.target);
 
-  const bikeObj = makeBike(0x8e1512, true);
+  const bikeObj = makeBikeInstance() || makeBike(0x8e1512, true);
   scene.add(bikeObj.group);
 
   return { scene, camera, world, movers, roadTex, sun, bike: bikeObj, lean: 0, bob: 0 };
@@ -576,14 +731,79 @@ function buildGarage() {
   const room = new THREE.Group();
   scene.add(room);
 
-  const floorMat = mat(0x585a5d, 0.88, 0.06);
+  // نسيج الأرضية: خرسانة دافية ببقع زيت وشقوق
+  const floorTex = (function () {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#4a443b'; g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 5200; i++) {
+      const v = Math.random();
+      g.fillStyle = 'rgba(' + (v > 0.5 ? '255,240,215' : '20,16,12') + ',' + (Math.random() * 0.09) + ')';
+      g.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 3, 2 + Math.random() * 3);
+    }
+    for (let i = 0; i < 7; i++) {
+      const x = Math.random() * 512, y = Math.random() * 512, r = 20 + Math.random() * 70;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(12,10,8,0.42)'); gr.addColorStop(1, 'rgba(12,10,8,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+    g.strokeStyle = 'rgba(24,20,16,0.5)'; g.lineWidth = 1.4;
+    for (let i = 0; i < 6; i++) {
+      g.beginPath();
+      let x = Math.random() * 512, y = Math.random() * 512;
+      g.moveTo(x, y);
+      for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * 70; y += (Math.random() - 0.5) * 70; g.lineTo(x, y); }
+      g.stroke();
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 5);
+    return t;
+  })();
+  const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.9, metalness: 0.04, color: 0xbfae97 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 18), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   room.add(floor);
 
-  const wallMat = mat(0x8e8a80, 0.95, 0.02);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(14, 4.6, 0.2), wallMat);
+  // حوائط: ألواح خشب دافية + طوب في الخلف (مش حيطة رمادي)
+  const plankTex = (function () {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#6b4c34'; g.fillRect(0, 0, 512, 512);
+    for (let y = 0; y < 512; y += 42) {
+      g.fillStyle = 'rgba(' + (Math.random() > 0.5 ? '255,225,190' : '30,18,10') + ',0.10)';
+      g.fillRect(0, y, 512, 40);
+      g.fillStyle = 'rgba(20,12,6,0.5)'; g.fillRect(0, y + 40, 512, 3);
+      for (let i = 0; i < 22; i++) {
+        g.strokeStyle = 'rgba(40,24,12,0.18)'; g.lineWidth = 1;
+        g.beginPath(); const yy = y + Math.random() * 40;
+        g.moveTo(Math.random() * 200, yy); g.lineTo(200 + Math.random() * 312, yy + (Math.random() - 0.5) * 4); g.stroke();
+      }
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2.4, 1);
+    return t;
+  })();
+  const wallMat = new THREE.MeshStandardMaterial({ map: plankTex, roughness: 0.94, metalness: 0.02, color: 0xcbb69c });
+  const brickTex = (function () {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#4a3b30'; g.fillRect(0, 0, 512, 512);
+    for (let row = 0; row < 16; row++) {
+      for (let col = -1; col < 9; col++) {
+        const off = (row % 2) * 32;
+        const x = col * 64 + off, y = row * 32;
+        const tone = 90 + Math.random() * 45;
+        g.fillStyle = 'rgb(' + Math.round(tone) + ',' + Math.round(tone * 0.72) + ',' + Math.round(tone * 0.55) + ')';
+        g.fillRect(x + 2, y + 2, 60, 28);
+      }
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1.6);
+    return t;
+  })();
+  const backMat = new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.95, metalness: 0.02, color: 0xd8c3ab });
+  const back = new THREE.Mesh(new THREE.BoxGeometry(14, 4.6, 0.2), backMat);
   back.position.set(0, 2.3, -6.2);
   back.receiveShadow = true;
   room.add(back);
@@ -591,33 +811,51 @@ function buildGarage() {
   left.position.set(-5.2, 2.3, 0);
   left.receiveShadow = true;
   room.add(left);
-  const right = new THREE.Mesh(new THREE.BoxGeometry(0.2, 4.6, 14), mat(0x807c72, 0.95, 0.02));
+  const right = new THREE.Mesh(new THREE.BoxGeometry(0.2, 4.6, 14), wallMat.clone());
   right.position.set(5.2, 2.3, 0);
   right.receiveShadow = true;
   room.add(right);
-  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(14, 0.2, 14), mat(0x3a3c40, 1, 0.02));
+  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(14, 0.2, 14), mat(0x39322b, 1, 0.02));
   ceiling.position.set(0, 4.6, 0);
   room.add(ceiling);
+  // عوارض خشب في السقف
+  for (let i = 0; i < 4; i++) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(14, 0.18, 0.2), mat(0x4a3a2a, 0.95, 0.02));
+    beam.position.set(0, 4.42, -5 + i * 3.2);
+    room.add(beam);
+  }
 
-  // باب صاج
-  const doorTex = (function () {
-    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+  // شباك بنور دافي على الحيطة الخلفية بدل باب الصاج
+  const winFrame = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.7, 0.16), mat(0x3d3227, 0.9, 0.05));
+  winFrame.position.set(-1.4, 2.5, -6.05);
+  room.add(winFrame);
+  const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.5),
+    new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffc98a, emissiveIntensity: 0.85, roughness: 0.4 }));
+  winGlass.position.set(-1.4, 2.5, -5.95);
+  room.add(winGlass);
+  for (let i = 0; i < 3; i++) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.5, 0.05), mat(0x3d3227, 0.9, 0.05));
+    bar.position.set(-2.3 + i * 0.9, 2.5, -5.93);
+    room.add(bar);
+  }
+
+  // ظل ناعم تحت الموتوسيكل
+  const contactTex = (function () {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
     const g = cv.getContext('2d');
-    g.fillStyle = '#5a5f66'; g.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 256; y += 16) {
-      g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, y, 256, 3);
-      g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(0, y + 4, 256, 2);
-    }
-    for (let i = 0; i < 120; i++) {
-      g.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`;
-      g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, Math.random() * 18, 0, 7); g.fill();
-    }
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+    const gr = g.createRadialGradient(128, 64, 4, 128, 64, 120);
+    gr.addColorStop(0, 'rgba(0,0,0,0.85)');
+    gr.addColorStop(0.45, 'rgba(0,0,0,0.42)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
+    return new THREE.CanvasTexture(cv);
   })();
-  const door = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.1, 0.12),
-    new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.6, metalness: 0.5 }));
-  door.position.set(0, 1.55, -6.05);
-  room.add(door);
+  const contact = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.5),
+    new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.72, depthWrite: false }));
+  contact.rotation.x = -Math.PI / 2;
+  contact.position.set(0, 0.014, 0.2);
+  contact.rotation.z = -0.42;
+  room.add(contact);
 
   // لوح العدّة (pegboard)
   const board = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.7, 0.08), mat(0x6b5a44, 0.9, 0.05));
@@ -660,7 +898,8 @@ function buildGarage() {
   room.add(drum);
 
   // الموتوسيكل على الاستاند
-  const bikeObj = makeBike(0x14406e, false);
+  const bikeObj = makeBikeInstance() || makeBike(0x14406e, false);
+  if (bikeObj.parts && bikeObj.parts.stand) bikeObj.parts.stand.visible = false;
   bikeObj.group.position.set(0, 0.02, 0.2);
   bikeObj.group.rotation.y = -0.42;
   room.add(bikeObj.group);
@@ -692,14 +931,52 @@ function buildGarage() {
   hose.rotation.y = Math.PI / 2;
   room.add(hose);
 
-  // استاند
-  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.5), mat(0x2c3035, 0.6, 0.7));
-  stand.position.set(0.18, 0.17, 0.25);
-  room.add(stand);
+  // استاند خلفي (بادي ستاند)
+  const pad = new THREE.Group();
+  const padMat = mat(0x2a2e33, 0.45, 0.75);
+  for (const sx of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.62, 8), padMat);
+    post.position.set(sx * 0.17, 0.31, 0);
+    pad.add(post);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.3), padMat);
+    foot.position.set(sx * 0.17, 0.015, 0);
+    pad.add(foot);
+  }
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.4, 8), padMat);
+  axle.rotation.z = Math.PI / 2;
+  axle.position.y = 0.6;
+  pad.add(axle);
+  pad.position.set(-0.62, 0, 0.16);
+  room.add(pad);
+  // شنطة عدة على الأرض
+  const bag = new THREE.Group();
+  const bagBody = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 0.32),
+    new THREE.MeshStandardMaterial({ color: 0x2b3a4a, roughness: 0.85, metalness: 0.05 }));
+  bagBody.position.y = 0.17; bagBody.castShadow = true; bag.add(bagBody);
+  const bagLid = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.1, 0.34), mat(0x1e2a36, 0.85, 0.05));
+  bagLid.position.y = 0.36; bag.add(bagLid);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.016, 5, 12, Math.PI), mat(0x8a6a2a, 0.6, 0.5));
+  handle.position.set(0, 0.42, 0); bag.add(handle);
+  bag.position.set(-1.55, 0, 1.35);
+  bag.rotation.y = 0.5;
+  room.add(bag);
+  // كرسي ورشة
+  const stool = new THREE.Group();
+  const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.06, 14), mat(0x7a2a22, 0.85, 0.05));
+  seat.position.y = 0.52; stool.add(seat);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8), mat(0x3a3d42, 0.5, 0.7));
+  post.position.y = 0.26; stool.add(post);
+  for (let i = 0; i < 5; i++) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.04), mat(0x3a3d42, 0.6, 0.6));
+    leg.position.set(Math.cos(i * 1.256) * 0.15, 0.03, Math.sin(i * 1.256) * 0.15);
+    leg.rotation.y = -i * 1.256; stool.add(leg);
+  }
+  stool.position.set(-2.4, 0, -2.1);
+  room.add(stool);
 
   // إضاءة الورشة
-  scene.add(new THREE.HemisphereLight(0xb6c8da, 0x5a5044, 1.9));
-  scene.add(new THREE.AmbientLight(0xffffff, 0.28));
+  scene.add(new THREE.HemisphereLight(0xffdcb4, 0x4a3524, 1.55));
+  scene.add(new THREE.AmbientLight(0xffd9b0, 0.42));
   const lamp1 = new THREE.SpotLight(0xffeccd, 380, 22, 0.95, 0.6, 1.6);
   lamp1.position.set(-1.5, 4.2, 1.4);
   lamp1.target.position.set(0, 0.6, 0);
@@ -711,10 +988,10 @@ function buildGarage() {
   lamp2.position.set(2.8, 4.2, -2.2);
   lamp2.target.position.set(2.0, 0.6, -4.2);
   scene.add(lamp2); scene.add(lamp2.target);
-  const fill = new THREE.PointLight(0xc6d8ec, 90, 16, 2);
+  const fill = new THREE.PointLight(0xffd0a0, 110, 16, 2);
   fill.position.set(3.4, 2.6, 3.0);
   scene.add(fill);
-  const key = new THREE.DirectionalLight(0xdfe8f4, 0.75);
+  const key = new THREE.DirectionalLight(0xffe3c0, 0.55);
   key.position.set(2.6, 3.2, 4.0);
   key.target.position.set(0, 0.7, 0);
   scene.add(key); scene.add(key.target);
@@ -738,7 +1015,7 @@ function buildGarage() {
 }
 
 // ================== التهيئة ==================
-export function init(canvas) {
+export async function init(canvas) {
   if (renderer) return true;
   try {
     renderer = new THREE.WebGLRenderer({
@@ -753,6 +1030,9 @@ export function init(canvas) {
   renderer.toneMappingExposure = 1.02;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+  const withTimeout = (pr, ms) => Promise.race([pr, new Promise((r) => setTimeout(() => r(null), ms))]);
+  bikeGLB = await withTimeout(loadBikeModel(), 14000);
+  if (!bikeGLB) bikeGLB = await withTimeout(loadBikeModel('./assets/models/sportbike2.glb'), 6000);
   street = buildStreet();
   garage = buildGarage();
 
@@ -785,11 +1065,11 @@ export function resize(w, h) {
 }
 
 let camLean = 0, camBob = 0, wheelAng = 0;
-const VIEW = Q.get('view') || 'chase';
+const VIEW = Q.get('view') || 'fp';
 const CAM = {
-  y: Q.get('cy') ? parseFloat(Q.get('cy')) : (VIEW === 'fp' ? 1.50 : 2.55),
-  z: Q.get('cz') ? parseFloat(Q.get('cz')) : (VIEW === 'fp' ? 0.92 : 3.15),
-  ly: Q.get('ly') ? parseFloat(Q.get('ly')) : (VIEW === 'fp' ? 1.18 : 0.92)
+  y: Q.get('cy') ? parseFloat(Q.get('cy')) : (VIEW === 'fp' ? 1.56 : 2.55),
+  z: Q.get('cz') ? parseFloat(Q.get('cz')) : (VIEW === 'fp' ? 0.66 : 3.15),
+  ly: Q.get('ly') ? parseFloat(Q.get('ly')) : (VIEW === 'fp' ? 0.86 : 0.92)
 };
 
 export function renderStreet(o) {
@@ -802,12 +1082,13 @@ export function renderStreet(o) {
 
   // عجل
   wheelAng -= mps / 0.31 * dt;
-  s.bike.parts.frontWheel.rotation.x = wheelAng;
-  s.bike.parts.rearWheel.rotation.x = wheelAng;
+  const PT = s.bike.parts || {};
+  if (PT.frontWheel) PT.frontWheel.rotation.x = wheelAng;
+  if (PT.rearWheel) PT.rearWheel.rotation.x = wheelAng;
 
   // توجيه
   const steer = (o.steer || 0) * 0.30;
-  s.bike.parts.steer.rotation.y = lerp(s.bike.parts.steer.rotation.y, steer, Math.min(1, dt * 8));
+  if (PT.steer) PT.steer.rotation.y = lerp(PT.steer.rotation.y, steer, Math.min(1, dt * 8));
 
   // ميل الموتوسيكل
   camLean = lerp(camLean, lean, Math.min(1, dt * 5));
@@ -862,11 +1143,11 @@ export function renderGarage(o) {
   const bh = Math.round(H * garageBand);
   cam.aspect = W / bh;
   cam.updateProjectionMatrix();
-  const cz = (o && o.close) ? 1.95 : 3.05;
-  const cy = (o && o.close) ? 1.15 : 1.30;
-  const cx = (o && o.close) ? 1.15 : 2.05;
+  const cz = (o && o.close) ? 2.45 : 3.05;
+  const cy = (o && o.close) ? 1.02 : 1.30;
+  const cx = (o && o.close) ? 1.85 : 2.05;
   cam.position.set(cx + Math.sin(t * 0.25) * 0.08, cy, cz);
-  cam.lookAt(0, (o && o.close) ? 0.80 : 0.72, 0.05);
+  cam.lookAt(0, (o && o.close) ? 0.70 : 0.72, 0.05);
   renderer.setScissorTest(true);
   renderer.setViewport(0, H - bh, W, bh);
   renderer.setScissor(0, H - bh, W, bh);
