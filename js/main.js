@@ -189,18 +189,36 @@ function drawHome() {
   text(ctx, 'أسطى المكن', W - dp(18), H * 0.13, dp(30), '#eef2f7', 'right', true);
   text(ctx, 'موتوسيكل ١٢٥ — سواقة وورشة', W - dp(18), H * 0.13 + dp(24), dp(14), '#8d99a8');
 
-  const cx = dp(16), cw = W - cx * 2, ch = dp(84);
-  let y = H * 0.28;
+  const cx = dp(16), cw = W - cx * 2;
+  let y = H * 0.255;
+  game.zones.home = [];
+
+  // الزرار الكبير: اطلع اسوق (الطريق الحر) — أول وأكبر حاجة
+  const bigH = dp(108);
+  card(cx, y, cw, bigH, dp(22), '#153540', '#3d8f9b');
+  ctx.fillStyle = 'rgba(61,143,155,0.22)';
+  roundRect(ctx, cx + cw - dp(74), y + bigH / 2 - dp(26), dp(52), dp(52), dp(16)); ctx.fill();
+  ctx.fillStyle = '#5fd6c4';
+  ctx.beginPath();
+  ctx.moveTo(cx + cw - dp(56), y + bigH / 2 - dp(12));
+  ctx.lineTo(cx + cw - dp(56), y + bigH / 2 + dp(12));
+  ctx.lineTo(cx + cw - dp(34), y + bigH / 2);
+  ctx.closePath(); ctx.fill();
+  text(ctx, 'اطلع اسوق', cx + cw - dp(88), y + dp(44), dp(25), '#ffffff', 'right', true);
+  text(ctx, 'الطريق الحر — من غير تمارين ولا أهداف', cx + cw - dp(88), y + dp(74), dp(13.5), '#9fc4c9', 'right');
+  game.zones.home.push({ x: cx, y, w: cw, h: bigH, i: 0 });
+  y += bigH + dp(14);
+
+  const ch = dp(84);
   const items = [
     ['التمرين', game.unlocked >= LESSONS.length ? 'خلصت كل التمارين ✓'
       : (game.unlocked <= 0 ? '٥ تمارين — ابدأ من الأول'
         : 'فاضل ' + fmtNum(max(0, LESSONS.length - game.unlocked)) + ' من ٥ تمارين')],
-    ['الورشة', 'شخّص العطل وصلّح بنفسك'],
-    ['مشي حر', 'اطلع الطريق وامشي براحتك']
+    ['الورشة', 'شخّص العطل وصلّح بنفسك']
   ];
-  game.zones.home = [];
-  items.forEach(([t, s], i) => {
-    card(cx, y, cw, ch, dp(18), i === 0 ? '#20303f' : '#161d26', i === 0 ? '#3a4a5e' : '#232b36');
+  items.forEach(([t, s], k) => {
+    const i = k + 1;
+    card(cx, y, cw, ch, dp(18), '#161d26', '#232b36');
     text(ctx, t, W - cx - dp(18), y + dp(36), dp(19), '#eef2f7', 'right', true);
     text(ctx, s, W - cx - dp(18), y + dp(60), dp(13), '#8d99a8');
     game.zones.home.push({ x: cx, y, w: cw, h: ch, i });
@@ -446,6 +464,12 @@ function applyDebugParams() {
   }
   game.debugKmh = q.get('kmh') ? parseFloat(q.get('kmh')) : null;
   if (game.debugKmh != null) game.speedoSmooth = game.debugKmh;
+  if (q.get('tap')) {
+    setTimeout(() => {
+      const z = (game.zones.home || [])[0];
+      if (z) onDown({ preventDefault() {}, clientX: z.x + z.w / 2, clientY: z.y + z.h / 2, pointerId: 91 });
+    }, 1500);
+  }
   if (q.get('press')) {
     game.clutch = 0.55; game.throttle = 0.65; game.brake = 0.85; game.brakeTarget = 1;
     game.pointers.clutch = 1; game.pointers.throttle = 2; game.pointers.brake = 3;
@@ -549,9 +573,9 @@ function onDown(e) {
   if (game.screen === SCREEN.HOME) {
     for (const z of game.zones.home || []) {
       if (inRect(z, x, y)) {
-        if (z.i === 0) game.screen = SCREEN.LESSONS;
-        else if (z.i === 1) { garage.open(game.fixed); game.screen = SCREEN.GARAGE; }
-        else if (z.i === 2) startFree();
+        if (z.i === 0) startFree();
+        else if (z.i === 1) game.screen = SCREEN.LESSONS;
+        else if (z.i === 2) { garage.open(game.fixed); game.screen = SCREEN.GARAGE; }
         else game.screen = SCREEN.HELP;
         return;
       }
