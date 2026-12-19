@@ -286,13 +286,19 @@ function drawHelp() {
 // ================== الركوب ==================
 function layoutRide() {
   const z = {};
-  z.clutch = { x: 0, y: H * 0.62, w: W * 0.17, h: H * 0.20 };
-  z.brake = { x: W * 0.74, y: H * 0.645, w: W * 0.26, h: H * 0.075 };
-  z.throttle = { x: W * 0.86, y: H * 0.72, w: W * 0.14, h: H * 0.20 };
-  z.start = { x: W * 0.775, y: H * 0.715, w: W * 0.085, h: H * 0.062 };
-  z.up = { x: W * 0.02, y: H * 0.845, w: W * 0.22, h: H * 0.05 };
-  z.down = { x: W * 0.02, y: H * 0.905, w: W * 0.22, h: H * 0.05 };
-  z.pause = { x: W * 0.02, y: H * 0.022, w: W * 0.11, h: H * 0.05 };
+  const cw = Math.min(W * 0.205, dp(90));
+  const lx = dp(10), rx = W - cw - dp(10);
+  const colTop = H * 0.575;
+  const sliderH = H * 0.205;
+  const btnH = Math.max(dp(52), H * 0.056);
+  const gap = dp(12);
+  z.clutch = { x: lx, y: colTop, w: cw, h: sliderH };
+  z.throttle = { x: rx, y: colTop, w: cw, h: sliderH };
+  z.up = { x: lx, y: colTop + sliderH + gap, w: cw, h: btnH };
+  z.down = { x: lx, y: colTop + sliderH + gap + btnH + gap, w: cw, h: btnH };
+  z.brake = { x: rx, y: colTop + sliderH + gap, w: cw, h: btnH };
+  z.start = { x: rx, y: colTop + sliderH + gap + btnH + gap, w: cw, h: btnH };
+  z.pause = { x: dp(10), y: H * 0.022, w: dp(52), h: dp(44) };
   game.zones.ride = z;
   return z;
 }
@@ -371,49 +377,78 @@ function partGlow(cx, cy, rx, ry, color, strength) {
 
 function drawControls() {
   const z = game.zones.ride;
+  if (!z || !z.clutch) return;
 
-  const A = (n, dx, dy) => {
-    const a = S3D && S3D.anchor ? S3D.anchor(n) : null;
-    return a ? { x: a.x + (dx || 0), y: a.y + (dy || 0) } : null;
+  const slider = (r, name, val, on, col) => {
+    ctx.save();
+    const rad = Math.min(r.w, r.h) * 0.30;
+    // كبسولة الاسم فوق العنصر
+    const lw = Math.min(r.w + dp(6), dp(96)), lh = dp(22);
+    const lx2 = r.x + r.w / 2 - lw / 2, ly2 = r.y - lh - dp(6);
+    ctx.fillStyle = 'rgba(8,13,19,0.80)';
+    roundRect(ctx, lx2, ly2, lw, lh, dp(11)); ctx.fill();
+    ctx.strokeStyle = on ? `rgba(${col[0]},${col[1]},${col[2]},0.95)` : 'rgba(150,168,186,0.45)';
+    ctx.lineWidth = dp(1.2);
+    roundRect(ctx, lx2, ly2, lw, lh, dp(11)); ctx.stroke();
+    text(ctx, name, r.x + r.w / 2, ly2 + dp(15.5), dp(12.5), '#eaf2fa', 'center', true);
+
+    // جسم السلايدر
+    ctx.fillStyle = on ? 'rgba(20,30,40,0.88)' : 'rgba(9,14,20,0.62)';
+    roundRect(ctx, r.x, r.y, r.w, r.h, rad); ctx.fill();
+
+    // ملى المستوى
+    const v = Math.max(0, Math.min(1, val));
+    const fh = v * (r.h - dp(8));
+    if (fh > 2) {
+      ctx.save();
+      roundRect(ctx, r.x, r.y, r.w, r.h, rad); ctx.clip();
+      const grd = ctx.createLinearGradient(0, r.y + r.h, 0, r.y);
+      grd.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},0.45)`);
+      grd.addColorStop(1, `rgba(${col[0]},${col[1]},${col[2]},0.92)`);
+      ctx.fillStyle = grd;
+      ctx.fillRect(r.x + dp(3), r.y + r.h - fh - dp(4), r.w - dp(6), fh);
+      ctx.restore();
+    }
+
+    // المقبض
+    const knobY = r.y + r.h - dp(4) - v * (r.h - dp(8));
+    ctx.beginPath();
+    ctx.arc(r.x + r.w / 2, Math.max(r.y + dp(16), Math.min(r.y + r.h - dp(16), knobY)), Math.min(r.w * 0.30, dp(17)), 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},0.95)`;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = dp(1.6);
+    ctx.stroke();
+
+    // إطار
+    ctx.strokeStyle = on ? `rgba(${col[0]},${col[1]},${col[2]},1)` : 'rgba(150,168,186,0.55)';
+    ctx.lineWidth = on ? dp(2.4) : dp(1.5);
+    roundRect(ctx, r.x, r.y, r.w, r.h, rad); ctx.stroke();
+    ctx.restore();
   };
-  const aClutch = A('clutch') || { x: W * 0.24, y: H * 0.78 };
-  const aThrottle = A('throttle') || { x: W * 0.76, y: H * 0.78 };
-  const aBrake = A('brake') || { x: W * 0.78, y: H * 0.74 };
-  const aStart = A('start') || { x: W * 0.68, y: H * 0.77 };
 
-  // ===== الدبرياج: الذراع الشمال =====
-  const cgx = aClutch.x, cgy = aClutch.y;
-  partGlow(cgx, cgy, W * 0.085, H * 0.038, [255, 122, 47], game.pointers.clutch != null ? 1 : 0);
-  if (game.pointers.clutch != null) label('دبرياج', cgx - dp(46), cgy + dp(40), [255, 176, 128]);
+  const btn = (r, name, on, col, round) => {
+    ctx.save();
+    const rad = round ? Math.min(r.w, r.h) / 2 : dp(14);
+    ctx.fillStyle = on ? 'rgba(24,34,44,0.94)' : 'rgba(10,15,21,0.74)';
+    roundRect(ctx, r.x, r.y, r.w, r.h, rad); ctx.fill();
+    ctx.strokeStyle = on ? `rgba(${col[0]},${col[1]},${col[2]},1)` : 'rgba(150,168,186,0.55)';
+    ctx.lineWidth = on ? dp(2.4) : dp(1.5);
+    roundRect(ctx, r.x, r.y, r.w, r.h, rad); ctx.stroke();
+    if (on) {
+      ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},0.18)`;
+      roundRect(ctx, r.x, r.y, r.w, r.h, rad); ctx.fill();
+    }
+    text(ctx, name, r.x + r.w / 2, r.y + r.h / 2 + dp(5), dp(13), on ? '#ffffff' : '#dbe6f1', 'center', true);
+    ctx.restore();
+  };
 
-  // ===== البنزين: المقبض اليمين =====
-  const tgx = aThrottle.x, tgy = aThrottle.y;
-  partGlow(tgx, tgy, W * 0.075, H * 0.034, [56, 214, 160], game.pointers.throttle != null ? 1 : 0);
-  if (game.pointers.throttle != null) label('بنزين', tgx + dp(46), tgy + dp(40), [150, 240, 200]);
-
-  // ===== الفرامل: الرافعة اليمين =====
-  const bgx = aBrake.x, bgy = aBrake.y;
-  partGlow(bgx, bgy, W * 0.08, H * 0.03, [255, 90, 60], game.pointers.brake != null ? 1 : 0);
-  if (game.pointers.brake != null) label('فرامل', bgx + dp(52), bgy - dp(16), [255, 160, 140]);
-
-  // ===== المارش =====
-  const sxc = aStart.x - dp(26), syc = aStart.y + dp(16);
-  const sr = dp(15);
-  const pressed = game.pointers.start != null;
-  ctx.fillStyle = 'rgba(18,22,28,0.82)';
-  ctx.beginPath(); ctx.arc(sxc, syc, sr, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = pressed ? '#ff8a4a' : 'rgba(120,132,146,0.9)';
-  ctx.lineWidth = dp(1.6);
-  ctx.beginPath(); ctx.arc(sxc, syc, sr, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = pressed ? '#ff7a2f' : '#2b3440';
-  ctx.beginPath(); ctx.arc(sxc, syc, sr * 0.62, 0, Math.PI * 2); ctx.fill();
-  text(ctx, 'مارش', sxc, syc + dp(4), dp(9), pressed ? '#1a0d04' : '#b9c6d4', 'center', true);
-
-  // ===== الغيارات =====
-  for (const [r, label] of [[z.up, '▲'], [z.down, '▼']]) {
-    card(r.x, r.y, r.w, r.h, dp(13), '#1b222c', '#465466');
-    text(ctx, label, r.x + r.w / 2, r.y + r.h / 2 + dp(6), dp(15), '#dfe8f2', 'center', true);
-  }
+  slider(z.clutch, 'دبرياج', game.clutch, game.pointers.clutch != null, [255, 122, 47]);
+  slider(z.throttle, 'بنزين', game.throttle, game.pointers.throttle != null, [56, 214, 160]);
+  btn(z.up, 'غيار أعلى ▲', game.pointers.up != null, [150, 190, 240]);
+  btn(z.down, 'غيار أقل ▼', game.pointers.down != null, [150, 190, 240]);
+  btn(z.brake, 'فرامل', game.pointers.brake != null, [255, 90, 60]);
+  btn(z.start, 'مارش', game.pointers.start != null, [255, 180, 60], true);
 }
 
 function drawToast(now) {
@@ -460,17 +495,39 @@ function applyDebugParams() {
     if (q.get('kmh')) { bike.speed = parseFloat(q.get('kmh')) / 3.6; bike.engineOn = true; }
   } else if (screen === 'free') {
     startFree();
+    if (q.get('off')) { bike.engineOn = false; bike.rpm = 0; }
     if (q.get('kmh')) bike.speed = parseFloat(q.get('kmh')) / 3.6;
   }
   game.debugKmh = q.get('kmh') ? parseFloat(q.get('kmh')) : null;
   if (game.debugKmh != null) game.speedoSmooth = game.debugKmh;
+  if (q.get('hold')) {
+    const want = q.get('hold');
+    let tries = 0;
+    const iv = setInterval(() => {
+      tries++;
+      if (tries > 100) { clearInterval(iv); return; }
+      if (game.screen !== SCREEN.RIDE) return;
+      if (!game.zones.ride || !game.zones.ride.clutch) { layoutRide(); }
+      const z = game.zones.ride;
+      if (!z || !z.clutch) return;
+      clearInterval(iv);
+      const r = z[want];
+      if (!r) return;
+      try { onDown({ preventDefault() {}, clientX: r.x + r.w / 2, clientY: r.y + (want === 'clutch' || want === 'throttle' ? r.h * 0.75 : r.h / 2), pointerId: 77 }); } catch (e) { window.__tapErr = String(e); }
+    }, 400);
+  }
+  if (q.get('dbg')) {
+    setInterval(() => {
+      document.title = 'gear=' + bike.gear + ' rpm=' + Math.round(bike.rpm) + ' kmh=' + Math.round(bike.speed * 3.6) + ' eng=' + (bike.engineOn ? 1 : 0) + ' clutch=' + game.clutch.toFixed(2) + ' thr=' + game.throttle.toFixed(2) + ' brk=' + game.brake.toFixed(2) + '/' + game.brakeTarget.toFixed(2) + ' scr=' + game.screen + ' err=' + (window.__tapErr || 'none') + ' WH=' + W + 'x' + H + ' z=' + JSON.stringify(game.zones.ride && game.zones.ride.clutch) + ' hit=' + (game.zones.ride && game.zones.ride.clutch ? inRect(game.zones.ride.clutch, game.zones.ride.clutch.x + 5, game.zones.ride.clutch.y + 10) : 'nz');
+    }, 300);
+  }
   if (q.get('tap')) {
     let tries = 0;
     const iv = setInterval(() => {
       tries++;
       if (game.screen !== SCREEN.HOME || tries > 60) { clearInterval(iv); return; }
       const z = (game.zones.home || [])[0];
-      if (z) { clearInterval(iv); onDown({ preventDefault() {}, clientX: z.x + z.w / 2, clientY: z.y + z.h / 2, pointerId: 91 }); }
+      if (z) { clearInterval(iv); try { onDown({ preventDefault() {}, clientX: z.x + z.w / 2, clientY: z.y + z.h / 2, pointerId: 91 }); } catch (e) { window.__tapErr = String(e); } }
     }, 400);
   }
   if (q.get('press')) {
@@ -566,8 +623,8 @@ function onDown(e) {
     if (inRect(z.throttle, x, y)) { game.pointers.throttle = id; game.throttle = clamp((y - z.throttle.y) / z.throttle.h, 0, 1); return; }
     if (inRect(z.brake, x, y)) { game.pointers.brake = id; game.brakeTarget = 1; return; }
     if (inRect(z.start, x, y)) { game.pointers.start = id; bike.pressStart(); sound.crank(); return; }
-    if (inRect(z.up, x, y)) { bike.shiftUp(); return; }
-    if (inRect(z.down, x, y)) { bike.shiftDown(); return; }
+    if (inRect(z.up, x, y)) { game.pointers.up = id; bike.shiftUp(); return; }
+    if (inRect(z.down, x, y)) { game.pointers.down = id; bike.shiftDown(); return; }
     // تمايل: اسحب في نص الشاشة
     if (y > H * 0.12 && y < H * 0.44) { game.pointers.steer = id; game.steerX = x; return; }
     return;
@@ -629,6 +686,8 @@ function onUp(e) {
   if (game.pointers.throttle === id) { game.pointers.throttle = null; game.throttle = 0; }
   if (game.pointers.brake === id) { game.pointers.brake = null; game.brakeTarget = 0; game.brake = 0; }
   if (game.pointers.start === id) { game.pointers.start = null; bike.releaseStart(); }
+  if (game.pointers.up === id) game.pointers.up = null;
+  if (game.pointers.down === id) game.pointers.down = null;
   if (game.pointers.steer === id) { game.pointers.steer = null; game.lean = 0; }
   if (game.screen === SCREEN.GARAGE) game.garageDragY = null;
 }
