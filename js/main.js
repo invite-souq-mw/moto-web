@@ -528,9 +528,11 @@ function applyDebugParams() {
       const z = game.zones.ride;
       if (!z || !z.clutch) return;
       clearInterval(iv);
-      const r = z[want];
-      if (!r) return;
-      try { onDown({ preventDefault() {}, clientX: r.x + r.w / 2, clientY: r.y + (want === 'clutch' || want === 'throttle' ? r.h * 0.75 : r.h / 2), pointerId: 77 }); } catch (e) { window.__tapErr = String(e); }
+      want.split(',').forEach((nm, k) => {
+        const r = z[nm];
+        if (!r) return;
+        try { onDown({ preventDefault() {}, clientX: r.x + r.w / 2, clientY: r.y + (nm === 'clutch' || nm === 'throttle' ? r.h * 0.75 : r.h / 2), pointerId: 77 + k }); } catch (e) { window.__tapErr = String(e); }
+      });
     }, 400);
   }
   if (q.get('dbg')) {
