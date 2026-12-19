@@ -185,7 +185,9 @@ function drawHome() {
   const cx = dp(16), cw = W - cx * 2, ch = dp(84);
   let y = H * 0.28;
   const items = [
-    ['التمرين', game.unlocked >= LESSONS.length ? 'خلصت كل التمارين ✓' : '٥ تمارين — فاضل ' + fmtNum(max(0, LESSONS.length - game.unlocked))],
+    ['التمرين', game.unlocked >= LESSONS.length ? 'خلصت كل التمارين ✓'
+      : (game.unlocked <= 0 ? '٥ تمارين — ابدأ من الأول'
+        : 'فاضل ' + fmtNum(max(0, LESSONS.length - game.unlocked)) + ' من ٥ تمارين')],
     ['الورشة', 'شخّص العطل وصلّح بنفسك'],
     ['مشي حر', 'اطلع الطريق وامشي براحتك']
   ];
@@ -340,15 +342,28 @@ function drawHud() {
   wrapText(ctx, body, bx + bw - dp(11), H * 0.022 + dp(38), bw - dp(22), dp(12.5), '#cdd6e1', dp(16));
 }
 
+function label(s, x, y, rgb) {
+  const wpx = measure(ctx, s, dp(11)) + dp(16);
+  const x0 = clamp(x - wpx / 2, dp(6), W - dp(6) - wpx);
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,14,20,0.72)';
+  roundRect(ctx, x0, y - dp(14), wpx, dp(20), dp(10));
+  ctx.fill();
+  ctx.restore();
+  text(ctx, s, x0 + wpx / 2, y, dp(11), `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.95)`, 'center', true);
+}
+
 function partGlow(cx, cy, rx, ry, color, strength) {
   if (strength <= 0.01) return;
   ctx.save();
-  ctx.beginPath(); ctx.rect(cx - rx, cy - ry, rx * 2, ry * 2); ctx.clip();
-  const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, rx * 1.15);
-  g.addColorStop(0, `rgba(${color[0]},${color[1]},${color[2]},${0.43 * strength})`);
+  const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, rx * 1.1);
+  g.addColorStop(0, `rgba(${color[0]},${color[1]},${color[2]},${0.46 * strength})`);
+  g.addColorStop(0.62, `rgba(${color[0]},${color[1]},${color[2]},${0.17 * strength})`);
   g.addColorStop(1, `rgba(${color[0]},${color[1]},${color[2]},0)`);
   ctx.fillStyle = g;
-  ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -356,42 +371,19 @@ function drawControls() {
   const z = game.zones.ride;
 
   // ===== الدبرياج: الذراع الشمال (الصورة) =====
-  const cgx = W * 0.06, cgy = H * 0.712;
-  partGlow(cgx, cgy, W * 0.15, H * 0.07, [255, 122, 47], game.pointers.clutch != null ? 1 : 0);
-  if (game.clutch > 0.02) {
-    ctx.strokeStyle = `rgba(255,210,170,${0.16 + 0.59 * game.clutch})`;
-    ctx.lineWidth = dp(3.4); ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-W * 0.02, H * 0.690 + H * 0.010 * game.clutch);
-    ctx.lineTo(W * 0.135, H * 0.727 + H * 0.014 * game.clutch);
-    ctx.stroke(); ctx.lineCap = 'butt';
-  }
-  if (game.pointers.clutch != null) text(ctx, 'دبرياج', W * 0.20, cgy + H * 0.052, dp(11), 'rgba(255,200,160,0.9)', 'center', true);
+  const cgx = W * 0.075, cgy = H * 0.712;
+  partGlow(cgx, cgy, W * 0.115, H * 0.062, [255, 122, 47], game.pointers.clutch != null ? 1 : 0);
+  if (game.pointers.clutch != null) label('دبرياج', dp(60), cgy + H * 0.075, [255, 176, 128]);
 
   // ===== البنزين: المقبض اليمين =====
-  const tgx = W * 0.955, tgy = H * 0.735;
-  partGlow(tgx, tgy, W * 0.10, H * 0.075, [56, 214, 160], game.pointers.throttle != null ? 1 : 0);
-  if (game.throttle > 0.02) {
-    ctx.strokeStyle = `rgba(190,255,225,${0.16 + 0.55 * game.throttle})`;
-    ctx.lineWidth = dp(3); ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(tgx, tgy, W * 0.048, 200 * Math.PI / 180, (200 + 140 * game.throttle) * Math.PI / 180);
-    ctx.stroke(); ctx.lineCap = 'butt';
-  }
-  if (game.pointers.throttle != null) text(ctx, 'بنزين', W * 0.855, tgy + H * 0.058, dp(11), 'rgba(180,255,220,0.9)', 'center', true);
+  const tgx = W * 0.945, tgy = H * 0.735;
+  partGlow(tgx, tgy, W * 0.085, H * 0.058, [56, 214, 160], game.pointers.throttle != null ? 1 : 0);
+  if (game.pointers.throttle != null) label('بنزين', W - dp(46), tgy + H * 0.072, [150, 240, 200]);
 
   // ===== الفرامل: الرافعة اليمين =====
-  const bgx = W * 0.90, bgy = H * 0.682;
-  partGlow(bgx, bgy, W * 0.13, H * 0.05, [255, 90, 60], game.pointers.brake != null ? 1 : 0);
-  if (game.brake > 0.02) {
-    ctx.strokeStyle = `rgba(255,190,175,${0.2 + 0.59 * game.brake})`;
-    ctx.lineWidth = dp(3.4); ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(W * 0.775, H * 0.702 + H * 0.008 * game.brake);
-    ctx.lineTo(W * 1.01, H * 0.655 + H * 0.012 * game.brake);
-    ctx.stroke(); ctx.lineCap = 'butt';
-  }
-  if (game.pointers.brake != null) text(ctx, 'فرامل', clamp(bgx - W * 0.02, dp(44), W - dp(44)), bgy - H * 0.035, dp(11), 'rgba(255,190,175,0.9)', 'center', true);
+  const bgx = W * 0.885, bgy = H * 0.678;
+  partGlow(bgx, bgy, W * 0.105, H * 0.045, [255, 90, 60], game.pointers.brake != null ? 1 : 0);
+  if (game.pointers.brake != null) label('فرامل', W - dp(46), bgy - H * 0.048, [255, 160, 140]);
 
   // ===== المارش =====
   const sxc = z.start.x + z.start.w / 2, syc = z.start.y + z.start.h / 2;
@@ -460,6 +452,7 @@ function applyDebugParams() {
     if (q.get('kmh')) bike.speed = parseFloat(q.get('kmh')) / 3.6;
   }
   game.debugKmh = q.get('kmh') ? parseFloat(q.get('kmh')) : null;
+  if (game.debugKmh != null) game.speedoSmooth = game.debugKmh;
   if (q.get('press')) {
     game.clutch = 0.55; game.throttle = 0.65; game.brake = 0.85; game.brakeTarget = 1;
     game.pointers.clutch = 1; game.pointers.throttle = 2; game.pointers.brake = 3;

@@ -167,8 +167,8 @@ class Cockpit {
 
   // ===== العدّاد =====
   drawSpeedo(ctx, w, h, kmh, gear, gearLabel, smooth) {
-    const r = w * 0.208;
-    const cx = w * 0.5, cy = h * 0.578;
+    const r = w * 0.195;
+    const cx = w * 0.5, cy = h * 0.556;
     const maxKmh = 140;
     const ang = (v) => (135 + clamp(v / maxKmh, 0, 1) * 270) * Math.PI / 180;
 
