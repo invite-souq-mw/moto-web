@@ -465,10 +465,13 @@ function applyDebugParams() {
   game.debugKmh = q.get('kmh') ? parseFloat(q.get('kmh')) : null;
   if (game.debugKmh != null) game.speedoSmooth = game.debugKmh;
   if (q.get('tap')) {
-    setTimeout(() => {
+    let tries = 0;
+    const iv = setInterval(() => {
+      tries++;
+      if (game.screen !== SCREEN.HOME || tries > 60) { clearInterval(iv); return; }
       const z = (game.zones.home || [])[0];
-      if (z) onDown({ preventDefault() {}, clientX: z.x + z.w / 2, clientY: z.y + z.h / 2, pointerId: 91 });
-    }, 1500);
+      if (z) { clearInterval(iv); onDown({ preventDefault() {}, clientX: z.x + z.w / 2, clientY: z.y + z.h / 2, pointerId: 91 }); }
+    }, 400);
   }
   if (q.get('press')) {
     game.clutch = 0.55; game.throttle = 0.65; game.brake = 0.85; game.brakeTarget = 1;
