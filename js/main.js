@@ -75,6 +75,21 @@ let world, cockpit, garage, bike, sound;
 let roadCanvas, roadCtx, roadImg, roadW = 0, roadH = 0;
 const dp = (v) => v;   // ١dp = ١px في المتصفح
 
+// هامش أعلى الشاشة على آيفون (النوتش/شريط الحالة)
+let safeTop = 0;
+function measureSafeTop() {
+  let el = document.getElementById('safeprobe');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'safeprobe';
+    el.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:0;padding-top:env(safe-area-inset-top);pointer-events:none;';
+    document.body.appendChild(el);
+  }
+  safeTop = el.getBoundingClientRect().height || 0;
+  const forced = parseFloat(new URLSearchParams(location.search).get('safetop') || '0');
+  if (forced) safeTop = forced;
+}
+
 // ================== التخزين ==================
 function loadProgress() {
   try {
@@ -111,7 +126,8 @@ async function boot() {
     const ok = await S3D.init(document.getElementById('gl'));
     if (!ok) S3D = null;
   } catch (e) { console.warn('3d', e); S3D = null; const pe=document.getElementById('err'); pe.style.display='block'; pe.textContent += '3D: ' + (e && e.message || e) + '\n'; }
-  window.addEventListener('resize', resize);
+  measureSafeTop();
+  window.addEventListener('resize', () => { measureSafeTop(); resize(); });
   window.addEventListener('orientationchange', () => setTimeout(resize, 120));
 
   const [cockpitImg, backdrop, asphalt, garageImg, menu, b1, b2, b3, b4] = await Promise.all([
@@ -298,7 +314,7 @@ function layoutRide() {
   z.down = { x: lx, y: colTop + sliderH + gap + btnH + gap, w: cw, h: btnH };
   z.brake = { x: rx, y: colTop + sliderH + gap, w: cw, h: btnH };
   z.start = { x: rx, y: colTop + sliderH + gap + btnH + gap, w: cw, h: btnH };
-  z.pause = { x: dp(10), y: H * 0.022, w: dp(52), h: dp(44) };
+  z.pause = { x: dp(10), y: H * 0.022 + safeTop, w: dp(52), h: dp(44) };
   game.zones.ride = z;
   return z;
 }
@@ -335,10 +351,11 @@ function drawHud() {
   text(ctx, '❚❚', z.pause.x + z.pause.w / 2, z.pause.y + z.pause.h * 0.68, dp(12), '#cfd8e3', 'center');
 
   const bx = W * 0.16, bw = W - bx - dp(84);
+  const by = H * 0.022 + safeTop;
   ctx.fillStyle = 'rgba(10,14,19,0.63)';
-  roundRect(ctx, bx, H * 0.022, bw, dp(74), dp(14)); ctx.fill();
+  roundRect(ctx, bx, by, bw, dp(74), dp(14)); ctx.fill();
   ctx.strokeStyle = 'rgba(34,43,54,1)'; ctx.lineWidth = 1;
-  roundRect(ctx, bx, H * 0.022, bw, dp(74), dp(14)); ctx.stroke();
+  roundRect(ctx, bx, by, bw, dp(74), dp(14)); ctx.stroke();
 
   let title, body;
   if (game.mode === 0) {
@@ -346,8 +363,8 @@ function drawHud() {
     title = 'تمرين ' + fmtNum(game.lessonIndex + 1) + ' — ' + l.title;
     body = l.goal;
   } else { title = 'مشي حر'; body = 'اطلع الطريق. جرّب الغيارات والفرامل براحتك.'; }
-  text(ctx, title, bx + bw - dp(11), H * 0.022 + dp(20), dp(12.5), '#ff7a2f', 'right', true);
-  wrapText(ctx, body, bx + bw - dp(11), H * 0.022 + dp(38), bw - dp(22), dp(12.5), '#cdd6e1', dp(16));
+  text(ctx, title, bx + bw - dp(11), by + dp(20), dp(12.5), '#ff7a2f', 'right', true);
+  wrapText(ctx, body, bx + bw - dp(11), by + dp(38), bw - dp(22), dp(12.5), '#cdd6e1', dp(16));
 }
 
 function label(s, x, y, rgb) {
