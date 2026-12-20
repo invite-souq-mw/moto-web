@@ -1246,16 +1246,16 @@ function benchBuild() {
   }
 
   // وش سلندر حقيقي: جسم معدني بزعانف تبريد + غطا بمسامير + بئر بوجيه
-  const alu = new THREE.MeshStandardMaterial({ color: 0x59606a, roughness: 0.42, metalness: 0.6 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x23282e, roughness: 0.55, metalness: 0.5 });
+  const alu = new THREE.MeshStandardMaterial({ color: 0x3f454d, roughness: 0.38, metalness: 0.72 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.5, metalness: 0.55 });
   const boltMat = new THREE.MeshStandardMaterial({ color: 0x9aa1aa, metalness: 0.9, roughness: 0.28 });
   const block = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.20, 0.24), alu);
   block.position.set(-0.02, 1.06, 0);
   block.castShadow = true;
   root.add(block);
-  for (let k = 0; k < 8; k++) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.009, 0.275), dark);
-    fin.position.set(-0.02, 0.985 + k * 0.0235, 0);
+  for (let k = 0; k < 11; k++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.008, 0.265), dark);
+    fin.position.set(-0.02, 0.978 + k * 0.0185, 0);
     fin.castShadow = true;
     root.add(fin);
   }
@@ -1314,12 +1314,12 @@ function benchBuild() {
   benchHand = hand;
 
   // خلفية ورشة: لوح ورفوف وعدة معلقة
-  const boardMat = new THREE.MeshStandardMaterial({ color: 0x2b2119, roughness: 0.95 });
+  const boardMat = new THREE.MeshStandardMaterial({ color: 0x241b14, roughness: 0.97 });
   const backBoard = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.15, 0.03), boardMat);
   backBoard.position.set(-0.02, 1.28, -0.62);
   root.add(backBoard);
   for (const sy of [1.10, 1.52]) {
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.03, 0.2), new THREE.MeshStandardMaterial({ color: 0x4a3727, roughness: 0.9 }));
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.03, 0.2), new THREE.MeshStandardMaterial({ color: 0x3a2a1d, roughness: 0.92 }));
     shelf.position.set(-0.02, sy, -0.52);
     root.add(shelf);
   }
