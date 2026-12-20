@@ -1254,7 +1254,7 @@ function benchBuild() {
   block.castShadow = true;
   root.add(block);
   for (let k = 0; k < 8; k++) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.009, 0.29), dark);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.009, 0.275), dark);
     fin.position.set(-0.02, 0.985 + k * 0.0235, 0);
     fin.castShadow = true;
     root.add(fin);
@@ -1279,8 +1279,8 @@ function benchBuild() {
   // البوجيه قاعد جوّا الراس
   const grp = new THREE.Group();
   grp.position.set(0.055, 1.155, 0);
-  const steel = new THREE.MeshStandardMaterial({ color: 0xb6bcc4, metalness: 0.95, roughness: 0.22 });
-  const dirty = new THREE.MeshStandardMaterial({ color: 0x2f2a24, metalness: 0.35, roughness: 0.9 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xd3d8de, metalness: 1.0, roughness: 0.26 });
+  const dirty = new THREE.MeshStandardMaterial({ color: 0x7a6a52, metalness: 0.15, roughness: 0.95 });
   const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.032, 6), steel);
   hex.position.y = 0.048; grp.add(hex);
   const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.009, 18), steel);
@@ -1289,8 +1289,8 @@ function benchBuild() {
   benchIns.position.y = 0.092; grp.add(benchIns);
   const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.018, 8), steel);
   tip.position.y = 0.128; grp.add(tip);
-  benchCap = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.028, 0.03), new THREE.MeshStandardMaterial({ color: 0x12151a, roughness: 0.7, metalness: 0.3 }));
-  benchCap.position.y = 0.148; grp.add(benchCap);
+  benchCap = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.02, 0.022), new THREE.MeshStandardMaterial({ color: 0x12151a, roughness: 0.7, metalness: 0.3 }));
+  benchCap.position.y = 0.143; grp.add(benchCap);
   grp.castShadow = true;
   root.add(grp);
 
@@ -1380,8 +1380,8 @@ export function renderBench(o) {
   cam.near = 0.05; cam.far = 80;
   if (benchRoot) {
     benchRoot.updateMatrixWorld(true);
-    const cp = new THREE.Vector3(0.36, 1.50, 1.02); benchRoot.localToWorld(cp);
-    const lp = new THREE.Vector3(0.02, 1.13, 0.0); benchRoot.localToWorld(lp);
+    const cp = new THREE.Vector3(0.50, 1.66, 1.34); benchRoot.localToWorld(cp);
+    const lp = new THREE.Vector3(0.01, 1.12, 0.0); benchRoot.localToWorld(lp);
     cam.position.copy(cp);
     cam.lookAt(lp);
   }
