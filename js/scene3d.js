@@ -1246,7 +1246,7 @@ function benchBuild() {
   }
 
   // وش السلندر
-  const alu = new THREE.MeshStandardMaterial({ color: 0x6a7078, roughness: 0.62, metalness: 0.35 });
+  const alu = new THREE.MeshStandardMaterial({ color: 0x4b5158, roughness: 0.82, metalness: 0.18 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x2c3238, roughness: 0.7, metalness: 0.3 });
   const block = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.30, 0.34), alu);
   block.position.set(-0.02, 1.10, 0);
@@ -1257,6 +1257,16 @@ function benchBuild() {
     fin.position.set(-0.02, 1.00 + k * 0.055, 0);
     fin.castShadow = true;
     root.add(fin);
+  }
+  // غطا راس السلندر بمسامير
+  const cover = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.28), new THREE.MeshStandardMaterial({ color: 0x2a2f35, roughness: 0.72, metalness: 0.25 }));
+  cover.position.set(-0.02, 1.262, 0);
+  cover.castShadow = true;
+  root.add(cover);
+  for (const bx of [-0.13, 0.09]) for (const bz of [-0.10, 0.10]) {
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.014, 10), new THREE.MeshStandardMaterial({ color: 0x8a9099, metalness: 0.9, roughness: 0.35 }));
+    bolt.position.set(-0.02 + bx, 1.283, bz);
+    root.add(bolt);
   }
   const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.09, 14), dark);
   boss.position.set(0.20, 1.19, 0.02);
@@ -1288,7 +1298,7 @@ function benchBuild() {
   benchPlug.userData.dirty = dirty;
 
   // إضاءة الورشة على الطاولة
-  const spot = new THREE.SpotLight(0xfff0d8, 5, 6, 0.8, 0.5, 1.4);
+  const spot = new THREE.SpotLight(0xfff0d8, 2.4, 6, 0.85, 0.55, 1.4);
   spot.position.set(0.6, 2.6, 1.9);
   spot.target.position.set(0, 1.05, 1.25);
   root.add(spot); root.add(spot.target);
