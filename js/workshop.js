@@ -210,7 +210,21 @@ class Workshop {
       ctx.setLineDash(this.turn ? [] : [9, 7]);
       ctx.beginPath(); ctx.arc(this.target.x, this.target.y, r, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
-      text(ctx, 'البوجيه', this.target.x, this.target.y + r + 20, 12.5, '#dbe6f2', 'center', true);
+      {
+        const lx = this.target.x, ly = this.target.y - r - 26;
+        ctx.save();
+        ctx.font = '600 12.5px system-ui, sans-serif';
+        const tw = ctx.measureText('البوجيه').width + 18;
+        ctx.fillStyle = 'rgba(8,12,18,0.82)';
+        roundRect(ctx, lx - tw / 2, ly - 15, tw, 22, 11); ctx.fill();
+        ctx.strokeStyle = 'rgba(120,200,255,0.45)'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.restore();
+        text(ctx, 'البوجيه', lx, ly, 12.5, '#e6eff8', 'center', true);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(120,200,255,0.35)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(lx, ly + 9); ctx.lineTo(this.target.x, this.target.y - r - 2); ctx.stroke();
+        ctx.restore();
+      }
       if (this.turn) {
         const need = s.need || 3;
         const frac = clamp(this.turn.acc / (Math.PI * 2 * need), 0, 1);
