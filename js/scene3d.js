@@ -1294,23 +1294,27 @@ function benchBuild() {
   grp.castShadow = true;
   root.add(grp);
 
-  // إيد ممسكة البوجيه (تظهر لما يطلع)
-  const glove = new THREE.MeshStandardMaterial({ color: 0x34383f, roughness: 0.88, metalness: 0.04 });
+  // إيد ممسكة البوجيه (تظهر لما يطلع) — أصابع ملتفة حوالين البوجيه
+  const glove = new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.9, metalness: 0.05 });
   const hand = new THREE.Group();
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.058, 0.058), glove);
-  palm.castShadow = true; hand.add(palm);
-  for (let f = 0; f < 3; f++) {
-    const fg = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.064, 10), glove);
-    fg.rotation.z = Math.PI / 2;
-    fg.position.set(0.036, 0.014 - f * 0.023, 0.010);
+  const palm = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.03, 0.075, 14), glove);
+  palm.position.set(-0.03, 0.075, 0.0);
+  palm.castShadow = true;
+  hand.add(palm);
+  for (let f = 0; f < 4; f++) {
+    const fg = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.0095, 6, 14, Math.PI * 1.15), glove);
+    fg.rotation.x = Math.PI / 2;
+    fg.rotation.z = -0.5;
+    fg.position.set(0, 0.048 + f * 0.019, 0);
     hand.add(fg);
   }
-  const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.05, 10), glove);
+  const thumb = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0105, 6, 12, Math.PI * 0.7), glove);
   thumb.rotation.x = Math.PI / 2;
-  thumb.position.set(-0.018, -0.022, 0.032);
+  thumb.rotation.z = 2.4;
+  thumb.position.set(0, 0.112, 0);
   hand.add(thumb);
   hand.visible = false;
-  root.add(hand);
+  grp.add(hand);
   benchHand = hand;
 
   // خلفية ورشة: لوح ورفوف وعدة معلقة
@@ -1360,10 +1364,7 @@ export function benchSet(s) {
   benchPlug.rotation.y = st.rot || 0;
   benchPlug.rotation.x = st.lift ? -0.10 : 0;
   benchPlug.position.set(b.x, b.y + (st.lift || 0) * 0.24, b.z);
-  if (benchHand) {
-    benchHand.visible = (st.lift || 0) > 0.05;
-    benchHand.position.set(b.x - 0.052, b.y + (st.lift || 0) * 0.24 + 0.088, b.z);
-  }
+  if (benchHand) benchHand.visible = (st.lift || 0) > 0.05;
   if (benchCap) benchCap.visible = st.capOn !== false;
   benchIns.material = st.clean ? benchPlug.userData.clean : benchPlug.userData.dirty;
 }
