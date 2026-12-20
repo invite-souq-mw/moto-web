@@ -1316,8 +1316,8 @@ export function renderBench(o) {
   cam.aspect = W / H;
   cam.fov = 38;
   cam.near = 0.05; cam.far = 80;
-  const wp = benchPlug.userData.base.clone();
-  benchRoot.localToWorld(wp);
+  const wp = new THREE.Vector3();
+  benchPlug.getWorldPosition(wp);
   cam.position.set(wp.x + 0.26, wp.y + 0.30, wp.z + 0.72);
   cam.lookAt(wp.x - 0.02, wp.y - 0.02, wp.z);
   cam.updateProjectionMatrix();
