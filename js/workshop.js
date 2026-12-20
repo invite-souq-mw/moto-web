@@ -220,6 +220,25 @@ class Workshop {
         ctx.strokeStyle = 'rgba(120,200,255,0.45)'; ctx.lineWidth = 1; ctx.stroke();
         ctx.restore();
         text(ctx, 'البوجيه', lx, ly, 12.5, '#e6eff8', 'center', true);
+        if (this.anim && this.anim.lift > 0.05) {
+          // ظل ناعم تحت القطعة + أيقونة إيد بسيطة
+          ctx.save();
+          const g2 = ctx.createRadialGradient(this.target.x, this.target.y + r * 0.55, 2, this.target.x, this.target.y + r * 0.55, r * 0.95);
+          g2.addColorStop(0, 'rgba(0,0,0,0.45)');
+          g2.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g2;
+          ctx.beginPath(); ctx.ellipse(this.target.x, this.target.y + r * 0.62, r * 0.85, r * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(232,240,248,0.9)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+          const hx = this.target.x + r + 26, hy = this.target.y - 4;
+          ctx.beginPath();
+          ctx.moveTo(hx - 9, hy + 10); ctx.lineTo(hx - 9, hy - 4);
+          ctx.moveTo(hx - 3, hy + 10); ctx.lineTo(hx - 3, hy - 8);
+          ctx.moveTo(hx + 3, hy + 10); ctx.lineTo(hx + 3, hy - 5);
+          ctx.moveTo(hx + 9, hy + 10); ctx.lineTo(hx + 9, hy + 1);
+          ctx.moveTo(hx - 12, hy + 10); ctx.quadraticCurveTo(hx, hy + 22, hx + 12, hy + 10);
+          ctx.stroke();
+          ctx.restore();
+        }
         ctx.save();
         ctx.strokeStyle = 'rgba(120,200,255,0.35)'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(lx, ly + 9); ctx.lineTo(this.target.x, this.target.y - r - 2); ctx.stroke();
