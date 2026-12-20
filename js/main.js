@@ -1,7 +1,7 @@
 'use strict';
 
 // ================== الحالة ==================
-const SCREEN = { HOME: 0, LESSONS: 1, RIDE: 2, GARAGE: 3, HELP: 4 };
+const SCREEN = { HOME: 0, LESSONS: 1, RIDE: 2, GARAGE: 3, HELP: 4, WORK: 5 };
 
 const LESSONS = [
   {
@@ -72,7 +72,7 @@ const game = {
 
 let canvas, ctx, W = 0, H = 0, DPR = 1;
 let S3D = null;
-let world, cockpit, garage, bike, sound;
+let world, cockpit, garage, bike, sound, workshop;
 let roadCanvas, roadCtx, roadImg, roadW = 0, roadH = 0;
 const dp = (v) => v;   // ١dp = ١px في المتصفح
 
@@ -124,6 +124,7 @@ async function boot() {
   resize();
   try {
     S3D = await import('./scene3d.js');
+    window.S3D = S3D;
     const ok = await S3D.init(document.getElementById('gl'));
     if (!ok) S3D = null;
   } catch (e) { console.warn('3d', e); S3D = null; const pe=document.getElementById('err'); pe.style.display='block'; pe.textContent += '3D: ' + (e && e.message || e) + '\n'; }
@@ -142,7 +143,14 @@ async function boot() {
   if (asphalt) world.loadTexture(asphalt);
   cockpit = new Cockpit();
   cockpit.setAssets({ cockpit: cockpitImg, backdrop, bld: game.imgs.bld });
+  workshop = new Workshop();
+  workshop.onExit = () => { game.screen = SCREEN.GARAGE; };
   garage = new Garage();
+  garage.onJobOpen = (id) => {
+    if (id === 'spark') { workshop.open(id); game.screen = SCREEN.WORK; return true; }
+    garage.activeJob = garage.jobs.findIndex(j => j.id === id);
+    garage.step = 0; garage.panelOpen = true; return true;
+  };
   garage.onToast = (m, k, ms) => toast(m, k, ms);
   garage.onFixed = () => { game.fixed = garage.fixed; saveProgress(); };
   bike = new Bike();
@@ -523,7 +531,31 @@ function applyDebugParams() {
     if (q.get('off')) { bike.engineOn = false; bike.rpm = 0; }
     if (q.get('kmh')) bike.speed = parseFloat(q.get('kmh')) / 3.6;
   }
+  if (q.get('screen') === 'work') {
+    workshop.open(q.get('job') || 'spark'); game.screen = SCREEN.WORK;
+    const ff = parseInt(q.get('wstep') || '0', 10);
+    for (let k = 0; k < ff; k++) workshop.advance();
+    if (q.get('wturn')) { workshop.turn = { tool: 'wrench16', acc: Math.PI * 2 * parseFloat(q.get('wturn')), last: 0, id: 9, need: 3 }; workshop.anim.rot = workshop.turn.acc * 0.9; workshop.push3d(); }
+    if (q.get('wdrag')) { workshop.drag = { tool: q.get('wdrag'), x: W * 0.5, y: H * 0.42, id: 9 }; }
+  }
   game.dbgOn = q.get('dbg') != null;
+  window.__wdbg = q.get('dbg') != null;
+  if (q.get('demo')) {
+    const fire = (type, x, y, id) => {
+      const ev = new PointerEvent(type, { clientX: x, clientY: y, pointerId: id || 1, bubbles: true, pointerType: 'touch' });
+      canvas.dispatchEvent(ev);
+    };
+    setTimeout(() => {
+      const sx = W * 0.5, sy = H * 0.30;
+      fire('pointerdown', sx, sy);
+      let k = 0;
+      const iv = setInterval(() => {
+        k++;
+        fire('pointermove', sx + k * 12, sy);
+        if (k >= 12) { clearInterval(iv); setTimeout(() => fire('pointerup', sx + k * 12, sy), 900); }
+      }, 130);
+    }, 1500);
+  }
   game.debugHd = q.get('hd') != null ? parseFloat(q.get('hd')) : null;
   if (q.get('steer') != null) { game.steerT = parseFloat(q.get('steer')) || 0; game.steerS = game.steerT; }
   game.debugKmh = q.get('kmh') ? parseFloat(q.get('kmh')) : null;
@@ -610,6 +642,9 @@ function loop(t) {
     drawLessons();
   } else if (game.screen === SCREEN.HELP) {
     drawHelp();
+  } else if (game.screen === SCREEN.WORK) {
+    if (S3D) { S3D.renderBench({ t: now * 0.001 }); }
+    workshop.draw(ctx, W, H, dt);
   } else if (game.screen === SCREEN.GARAGE) {
     if (S3D) S3D.renderGarage({ spin: garage.panelOpen ? -0.25 : 0, t: now * 0.001, close: /(^|[?&])close=1/.test(location.search) });
     garage.draw(ctx, W, H, null, dp);
@@ -656,6 +691,7 @@ function onDown(e) {
   sound.resume();
   const x = e.clientX, y = e.clientY;
   const id = e.pointerId;
+  if (game.screen === SCREEN.WORK) { workshop.onDown(x, y, id, W, H); return; }
 
   if (game.screen === SCREEN.RIDE) {
     if (game.doneOpen) { handleDone(x, y); return; }
@@ -709,6 +745,7 @@ function onDown(e) {
 
 function onMove(e) {
   const x = e.clientX, y = e.clientY, id = e.pointerId;
+  if (game.screen === SCREEN.WORK) { workshop.onMove(x, y, id, W, H); return; }
   if (game.screen === SCREEN.RIDE) {
     const z = game.zones.ride;
     if (game.pointers.clutch === id) game.clutch = clamp((y - z.clutch.y) / z.clutch.h, 0, 1);
@@ -725,6 +762,7 @@ function onMove(e) {
 
 function onUp(e) {
   const id = e.pointerId;
+  if (game.screen === SCREEN.WORK) { workshop.onUp(e.clientX, e.clientY, id, W, H); return; }
   if (game.pointers.clutch === id) { game.pointers.clutch = null; game.clutch = 0; }
   if (game.pointers.throttle === id) { game.pointers.throttle = null; game.throttle = 0; }
   if (game.pointers.brake === id) { game.pointers.brake = null; game.brakeTarget = 0; game.brake = 0; }

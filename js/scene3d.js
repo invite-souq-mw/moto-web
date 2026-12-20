@@ -1160,6 +1160,7 @@ export function renderGarage(o) {
   const g = garage;
   const spin = (o && o.spin) || 0;
   g.bike.group.rotation.y = -0.42 + spin;
+  if (g.bike.parts && g.bike.parts.tank) g.bike.parts.tank.visible = true;
   const cam = g.camera;
   const t = (o && o.t) || 0;
   const W = renderer.domElement.clientWidth || window.innerWidth;
@@ -1220,37 +1221,87 @@ export function anchor(name) {
 
 export function isReady() { return ready; }
 
-// ===== ورشة الصيانة: البوجيه على الموتور =====
-let benchPlug = null, benchCap = null, benchIns = null, benchHex = null, benchCam = null;
+// ===== ورشة الصيانة: طاولة وش السلندر والبوجيه =====
+let benchRoot = null, benchPlug = null, benchCap = null, benchIns = null, benchCam = null;
+let benchParts = null;
+
 function benchBuild() {
-  if (benchPlug || !ready) return;
-  const g = garage.bike.group;
+  if (benchRoot || !ready || !garage) return;
+  const scene = garage.scene;
+  const root = new THREE.Group();
+  root.position.set(0, 0, 1.25);
+  root.rotation.y = -0.25;
+  scene.add(root);
+
+  // طاولة الورشة
+  const wood = new THREE.MeshStandardMaterial({ color: 0x3a2b1e, roughness: 0.9, metalness: 0.05 });
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.07, 0.95), wood);
+  top.position.set(0, 0.90, 0);
+  top.receiveShadow = true;
+  root.add(top);
+  for (const sx of [-0.66, 0.66]) for (const sz of [-0.38, 0.38]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.90, 0.07), wood);
+    leg.position.set(sx, 0.45, sz);
+    root.add(leg);
+  }
+
+  // وش السلندر
+  const alu = new THREE.MeshStandardMaterial({ color: 0x6a7078, roughness: 0.62, metalness: 0.35 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2c3238, roughness: 0.7, metalness: 0.3 });
+  const block = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.30, 0.34), alu);
+  block.position.set(-0.02, 1.10, 0);
+  block.castShadow = true;
+  root.add(block);
+  for (let k = 0; k < 5; k++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.016, 0.40), dark);
+    fin.position.set(-0.02, 1.00 + k * 0.055, 0);
+    fin.castShadow = true;
+    root.add(fin);
+  }
+  const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.09, 14), dark);
+  boss.position.set(0.20, 1.19, 0.02);
+  boss.rotation.z = 1.30;
+  root.add(boss);
+
+  // البوجيه نفسه
   const grp = new THREE.Group();
-  grp.position.set(0.03, 0.575, 0.05);
-  const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.9, roughness: 0.3 });
-  const dirty = new THREE.MeshStandardMaterial({ color: 0x3a3630, metalness: 0.4, roughness: 0.85 });
-  benchHex = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 6), steel);
-  benchHex.position.y = 0.025; grp.add(benchHex);
-  benchIns = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.026, 0.085, 12), dirty);
-  benchIns.position.y = 0.09; grp.add(benchIns);
-  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.045, 8), steel);
-  tip.position.y = 0.155; grp.add(tip);
-  benchCap = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.05, 0.062), new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.75 }));
-  benchCap.position.y = 0.185; grp.add(benchCap);
-  g.add(grp);
+  grp.position.set(0.235, 1.20, 0.02);
+  grp.rotation.z = 1.30;
+  const steel = new THREE.MeshStandardMaterial({ color: 0xb6bcc4, metalness: 0.95, roughness: 0.25 });
+  const dirty = new THREE.MeshStandardMaterial({ color: 0x352f28, metalness: 0.35, roughness: 0.9 });
+  const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.05, 6), steel);
+  hex.position.y = 0.0; grp.add(hex);
+  benchIns = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.085, 14), dirty);
+  benchIns.position.y = 0.07; grp.add(benchIns);
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 8), steel);
+  tip.position.y = 0.135; grp.add(tip);
+  benchCap = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.045, 0.055), new THREE.MeshStandardMaterial({ color: 0x12151a, roughness: 0.75 }));
+  benchCap.position.y = 0.17; grp.add(benchCap);
+  grp.castShadow = true;
+  root.add(grp);
+
+  benchRoot = root;
   benchPlug = grp;
-  benchPlug.userData.ins = benchIns;
-  benchPlug.userData.clean = new THREE.MeshStandardMaterial({ color: 0xf0ece2, metalness: 0.1, roughness: 0.55 });
+  benchParts = { block, hex };
+  benchPlug.userData.base = new THREE.Vector3(0.235, 1.20, 0.02);
+  benchPlug.userData.clean = new THREE.MeshStandardMaterial({ color: 0xf2eee4, metalness: 0.1, roughness: 0.5 });
   benchPlug.userData.dirty = dirty;
+
+  // إضاءة الورشة على الطاولة
+  const spot = new THREE.SpotLight(0xfff0d8, 5, 6, 0.8, 0.5, 1.4);
+  spot.position.set(0.6, 2.6, 1.9);
+  spot.target.position.set(0, 1.05, 1.25);
+  root.add(spot); root.add(spot.target);
 }
 
 export function benchSet(s) {
   benchBuild();
   if (!benchPlug) return;
   const st = s || {};
+  const b = benchPlug.userData.base;
   benchPlug.rotation.y = st.rot || 0;
-  benchPlug.position.y = 0.575 + (st.lift || 0);
-  benchPlug.position.x = 0.03 + (st.side || 0);
+  benchPlug.rotation.z = 1.30;
+  benchPlug.position.set(b.x + (st.lift || 0) * 0.55, b.y + (st.lift || 0), b.z);
   if (benchCap) benchCap.visible = st.capOn !== false;
   benchIns.material = st.clean ? benchPlug.userData.clean : benchPlug.userData.dirty;
 }
@@ -1259,29 +1310,31 @@ export function renderBench(o) {
   if (!ready) return;
   benchBuild();
   const g = garage;
-  g.bike.group.rotation.y = -0.55;
   const cam = benchCam = g.camera;
   const W = renderer.domElement.clientWidth || window.innerWidth;
   const H = renderer.domElement.clientHeight || window.innerHeight;
   cam.aspect = W / H;
-  cam.fov = 42;
-  cam.position.set(0.62, 0.92, 0.78);
-  cam.lookAt(0.0, 0.60, 0.05);
+  cam.fov = 38;
+  cam.near = 0.05; cam.far = 80;
+  cam.position.set(0.46, 1.66, 2.10);
+  cam.lookAt(0.12, 1.16, 1.25);
   cam.updateProjectionMatrix();
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, W, H);
   renderer.setScissor(0, 0, W, H);
   renderer.render(g.scene, cam);
-  if (Q.get('dbg')) {
-    const p = benchProject(W, H);
-    document.title = 'plugx=' + Math.round(p.x) + ' plugy=' + Math.round(p.y) + ' W=' + W + ' H=' + H;
-  }
 }
 
 export function benchProject(W, H) {
-  if (!benchPlug || !benchCam) return { x: (W || 0) * 0.5, y: (H || 0) * 0.45 };
+  if (!benchPlug || !benchCam) return { x: (W || 0) * 0.5, y: (H || 0) * 0.42 };
   const v = new THREE.Vector3();
-  benchPlug.localToWorld(v.set(0, 0.10, 0));
+  benchPlug.localToWorld(v.set(0, 0.07, 0));
   v.project(benchCam);
   return { x: (v.x * 0.5 + 0.5) * (W || window.innerWidth), y: (1 - (v.y * 0.5 + 0.5)) * (H || window.innerHeight) };
+}
+
+export function benchInfo() {
+  if (!benchPlug || !benchCam) return 'n/a';
+  const wp = new THREE.Vector3(); benchPlug.getWorldPosition(wp);
+  return 'plug ' + wp.toArray().map(v => v.toFixed(2)).join(',');
 }
