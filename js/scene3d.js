@@ -1318,8 +1318,8 @@ export function renderBench(o) {
   cam.near = 0.05; cam.far = 80;
   const wp = new THREE.Vector3();
   benchPlug.getWorldPosition(wp);
-  cam.position.set(wp.x + 0.26, wp.y + 0.30, wp.z + 0.72);
-  cam.lookAt(wp.x - 0.02, wp.y - 0.02, wp.z);
+  cam.position.set(wp.x + 0.34, wp.y + 0.46, wp.z + 1.18);
+  cam.lookAt(wp.x - 0.03, wp.y + 0.02, wp.z);
   cam.updateProjectionMatrix();
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, W, H);
