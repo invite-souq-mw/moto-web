@@ -1301,7 +1301,7 @@ export function benchSet(s) {
   const b = benchPlug.userData.base;
   benchPlug.rotation.y = st.rot || 0;
   benchPlug.rotation.z = 1.30;
-  benchPlug.position.set(b.x + (st.lift || 0) * 0.55, b.y + (st.lift || 0), b.z);
+  benchPlug.position.set(b.x + (st.lift || 0) * 0.16, b.y + (st.lift || 0) * 0.30, b.z);
   if (benchCap) benchCap.visible = st.capOn !== false;
   benchIns.material = st.clean ? benchPlug.userData.clean : benchPlug.userData.dirty;
 }
@@ -1316,8 +1316,8 @@ export function renderBench(o) {
   cam.aspect = W / H;
   cam.fov = 38;
   cam.near = 0.05; cam.far = 80;
-  const wp = new THREE.Vector3();
-  benchPlug.getWorldPosition(wp);
+  const wp = benchPlug.userData.base.clone();
+  benchRoot.localToWorld(wp);
   cam.position.set(wp.x + 0.26, wp.y + 0.30, wp.z + 0.72);
   cam.lookAt(wp.x - 0.02, wp.y - 0.02, wp.z);
   cam.updateProjectionMatrix();
