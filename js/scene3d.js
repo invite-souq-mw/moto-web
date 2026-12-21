@@ -1316,25 +1316,31 @@ function buildSpark(root) {
 }
 
 function buildAir(root) {
-  const plastic = mkMat(0x1d2126, 0.72, 0.12), metal = mkMat(0x9aa1aa, 0.3, 0.9);
+  const plastic = mkMat(0x3a4046, 0.62, 0.18), lidMat = mkMat(0x454c54, 0.55, 0.25), metal = mkMat(0xb9c0c8, 0.28, 0.92);
   mkBox(0.28, 0.17, 0.24, plastic, 0, 1.075, 0, root);
-  mkBox(0.24, 0.02, 0.20, mkMat(0x0e1116, 0.95, 0.05), 0, 1.158, 0, root);
-  const lid = new THREE.Group(); lid.position.set(0, 1.172, 0); root.add(lid);
-  mkBox(0.30, 0.028, 0.26, plastic, 0, 0, 0, lid);
-  mkBox(0.20, 0.012, 0.05, mkMat(0x2c333a, 0.6, 0.2), 0, 0.018, 0, lid);
+  mkBox(0.29, 0.014, 0.25, mkMat(0x22272c, 0.7, 0.2), 0, 1.163, 0, root);
+  const boot = mkCyl(0.045, 0.05, 0.11, 16, mkMat(0x14171b, 0.9, 0.05), 0.17, 1.08, -0.02, root, 0, Math.PI / 2);
+  mkCyl(0.052, 0.052, 0.012, 16, mkMat(0x6a727c, 0.4, 0.8), 0.225, 1.08, -0.02, root, 0, Math.PI / 2);
+  const lid = new THREE.Group(); lid.position.set(0, 1.178, 0); root.add(lid);
+  mkBox(0.30, 0.026, 0.26, lidMat, 0, 0, 0, lid);
+  mkBox(0.16, 0.010, 0.04, mkMat(0x2c333a, 0.6, 0.2), 0, 0.017, -0.02, lid);
+  for (const hz of [-0.10, 0.10]) mkCyl(0.012, 0.012, 0.03, 8, mkMat(0x6a727c, 0.4, 0.8), -0.148, 0, hz, lid, 0, Math.PI / 2);
   const bolts = [];
-  for (const bx of [-0.11, 0.11]) bolts.push(mkCyl(0.012, 0.012, 0.014, 10, metal, bx, 0.022, 0, lid));
+  for (const bx of [-0.12, 0.12]) bolts.push(mkCyl(0.014, 0.014, 0.016, 6, metal, bx, 0.021, 0, lid));
+  const latch = mkBox(0.035, 0.02, 0.03, metal, 0.148, -0.012, 0, lid);
   const filt = new THREE.Group(); filt.position.set(0, 1.10, 0); root.add(filt);
   const paperDirty = mkMat(0x6b6152, 0.95, 0.02), paperNew = mkMat(0xe8e2d2, 0.9, 0.02);
   const pleats = [];
-  for (let k = 0; k < 6; k++) pleats.push(mkBox(0.20, 0.008, 0.18, paperDirty, 0, k * 0.011, 0, filt));
-  mkBox(0.21, 0.075, 0.015, mkMat(0x2a2f36, 0.8, 0.1), 0, 0.028, 0.085, filt);
+  for (let k = 0; k < 7; k++) pleats.push(mkBox(0.20, 0.008, 0.18, paperDirty, 0, k * 0.010, 0, filt));
+  mkBox(0.21, 0.078, 0.015, mkMat(0x2a2f36, 0.8, 0.1), 0, 0.03, 0.085, filt);
+  mkBox(0.21, 0.078, 0.015, mkMat(0x2a2f36, 0.8, 0.1), 0, 0.03, -0.085, filt);
   return {
-    anchor: new THREE.Vector3(0, 1.16, 0),
+    anchor: new THREE.Vector3(0, 1.17, 0),
     apply(a) {
       lid.visible = a.coverOn !== false;
+      latch.visible = lid.visible;
       for (const b of bolts) b.visible = lid.visible;
-      filt.position.y = 1.10 + (a.partOut ? 0.17 : 0);
+      filt.position.y = 1.10 + (a.partOut ? 0.18 : 0);
       for (const p of pleats) p.material = a.fresh ? paperNew : paperDirty;
     }
   };
@@ -1368,18 +1374,23 @@ function buildChain(root) {
 }
 
 function buildBrake(root) {
-  const steel = mkMat(0xa9b0b9, 0.3, 0.95), calMat = mkMat(0x3d434b, 0.45, 0.6), padMat = mkMat(0x5a4a3a, 0.9, 0.1), newPad = mkMat(0xc8b070, 0.7, 0.2);
-  const grp = new THREE.Group(); grp.position.set(-0.02, 1.14, 0); root.add(grp);
-  mkCyl(0.10, 0.10, 0.012, 30, steel, 0, 0, 0, grp, Math.PI / 2, 0);
-  mkCyl(0.03, 0.03, 0.03, 16, mkMat(0x2a2f36, 0.5, 0.6), 0, 0, 0.02, grp, Math.PI / 2, 0);
-  const cal = new THREE.Group(); cal.position.set(0.085, 0.02, 0.02); grp.add(cal);
-  mkBox(0.075, 0.10, 0.055, calMat, 0, 0, 0, cal);
-  const bolts = [mkCyl(0.011, 0.011, 0.014, 10, steel, 0, 0.036, 0.03, cal, Math.PI / 2, 0), mkCyl(0.011, 0.011, 0.014, 10, steel, 0, -0.036, 0.03, cal, Math.PI / 2, 0)];
-  const pads = [mkBox(0.055, 0.03, 0.008, padMat, -0.03, 0.02, 0, cal), mkBox(0.055, 0.03, 0.008, padMat, -0.03, -0.02, 0, cal)];
+  const discMat = mkMat(0xc2c9d1, 0.32, 1.0), calMat = mkMat(0x4a5058, 0.4, 0.7), padMat = mkMat(0x6a5642, 0.9, 0.1), newPad = mkMat(0xd8bf7a, 0.65, 0.2);
+  const grp = new THREE.Group(); grp.position.set(-0.02, 1.15, 0); root.add(grp);
+  mkCyl(0.098, 0.098, 0.008, 34, discMat, 0, 0, 0, grp, Math.PI / 2, 0);
+  for (let k = 0; k < 10; k++) {
+    const t = (k / 10) * Math.PI * 2;
+    mkCyl(0.007, 0.007, 0.010, 8, mkMat(0x2a2f36, 0.8, 0.2), Math.cos(t) * 0.062, Math.sin(t) * 0.062, 0, grp, Math.PI / 2, 0);
+  }
+  mkCyl(0.030, 0.030, 0.022, 16, mkMat(0x6a727c, 0.45, 0.8), 0, 0, 0.012, grp, Math.PI / 2, 0);
+  const cal = new THREE.Group(); cal.position.set(0.072, 0.055, 0.012); grp.add(cal);
+  mkBox(0.055, 0.075, 0.048, calMat, 0, 0, 0, cal);
+  mkBox(0.030, 0.050, 0.056, calMat, -0.028, 0, 0, cal);
+  const bolts = [mkCyl(0.010, 0.010, 0.014, 6, discMat, 0, 0.026, 0.026, cal, Math.PI / 2, 0), mkCyl(0.010, 0.010, 0.014, 6, discMat, 0, -0.026, 0.026, cal, Math.PI / 2, 0)];
+  const pads = [mkBox(0.040, 0.026, 0.006, padMat, -0.030, 0.014, 0, cal), mkBox(0.040, 0.026, 0.006, padMat, -0.030, -0.014, 0, cal)];
   return {
-    anchor: new THREE.Vector3(0.06, 1.16, 0.02),
+    anchor: new THREE.Vector3(0.05, 1.20, 0.02),
     apply(a) {
-      cal.position.x = 0.085 + (a.partOut ? 0.10 : 0);
+      cal.position.x = 0.072 + (a.partOut ? 0.11 : 0);
       for (const b of bolts) b.visible = a.coverOn !== false;
       for (const p of pads) p.material = a.fresh ? newPad : padMat;
     }
@@ -1387,22 +1398,24 @@ function buildBrake(root) {
 }
 
 function buildOil(root) {
-  const block = mkMat(0x3a4048, 0.5, 0.6), steel = mkMat(0x9aa1aa, 0.3, 0.9);
-  mkBox(0.26, 0.16, 0.22, block, 0, 1.07, 0, root);
-  for (let k = 0; k < 5; k++) mkBox(0.28, 0.008, 0.24, mkMat(0x22272d, 0.6, 0.4), 0, 1.00 + k * 0.026, 0, root);
-  const bolt = mkCyl(0.024, 0.024, 0.022, 6, steel, 0.05, 0.975, 0, root);
-  mkCyl(0.10, 0.085, 0.055, 22, mkMat(0x2a2f36, 0.6, 0.5), 0.05, 0.955, 0.02, root);
-  const oil = mkCyl(0.088, 0.088, 0.008, 22, mkMat(0x6b4a12, 0.25, 0.2), 0.05, 0.968, 0.02, root);
-  const stream = mkCyl(0.006, 0.006, 0.09, 8, mkMat(0x8a6a1e, 0.2, 0.3), 0.05, 1.00, 0, root);
-  const filler = mkCyl(0.028, 0.028, 0.02, 14, mkMat(0xd0b040, 0.4, 0.4), -0.07, 1.16, 0.05, root);
-  const level = mkBox(0.012, 0.09, 0.012, mkMat(0xc8b060, 0.5, 0.4), 0.12, 1.09, -0.06, root);
+  const blockMat = mkMat(0x3f464e, 0.5, 0.62), steel = mkMat(0xaab1ba, 0.3, 0.9);
+  // حامل خشب
+  mkBox(0.34, 0.05, 0.30, mkMat(0x4a3727, 0.9, 0.05), 0.02, 0.955, 0.0, root);
+  const grp = new THREE.Group(); grp.position.set(0.02, 1.10, 0.0); grp.rotation.x = -0.62; root.add(grp);
+  mkBox(0.26, 0.17, 0.22, blockMat, 0, 0, 0, grp);
+  for (let k = 0; k < 5; k++) mkBox(0.28, 0.008, 0.24, mkMat(0x242a30, 0.6, 0.45), 0, -0.055 + k * 0.028, 0, grp);
+  const bolt = mkCyl(0.024, 0.024, 0.024, 6, steel, 0.05, -0.092, 0, grp);
+  const filler = mkCyl(0.026, 0.026, 0.022, 14, mkMat(0xd0b040, 0.4, 0.45), -0.07, 0.098, 0.04, grp);
+  const pan = mkCyl(0.095, 0.082, 0.05, 22, mkMat(0x2a2f36, 0.6, 0.5), 0.05, 0.99, 0.10, root);
+  const oil = mkCyl(0.083, 0.083, 0.008, 22, mkMat(0x6b4a12, 0.25, 0.25), 0.05, 1.002, 0.10, root);
+  const stream = mkCyl(0.006, 0.006, 0.07, 8, mkMat(0x8a6a1e, 0.2, 0.3), 0.05, 1.03, 0.06, root);
+  const level = mkBox(0.010, 0.08, 0.010, mkMat(0xd8c070, 0.5, 0.4), 0.145, 1.10, 0.0, root);
   oil.visible = false; stream.visible = false; level.visible = false;
   return {
-    anchor: new THREE.Vector3(0.05, 1.02, 0),
+    anchor: new THREE.Vector3(0.07, 1.03, 0.05),
     apply(a) {
       filler.visible = a.capOn !== false;
       bolt.rotation.y = a.rot || 0;
-      bolt.position.y = 0.975 - (a.drained ? 0.012 : 0);
       stream.visible = !!a.drained && !a.boltBack;
       oil.visible = !!a.drained;
       level.visible = !!a.filled;
