@@ -1408,8 +1408,8 @@ function buildOil(root) {
   const bolt = mkCyl(0.024, 0.024, 0.024, 6, steel, 0.05, -0.092, 0, grp);
   const filler = mkCyl(0.026, 0.026, 0.022, 14, mkMat(0xd0b040, 0.4, 0.45), -0.07, 0.098, 0.04, grp);
   const pan = mkCyl(0.095, 0.082, 0.05, 22, mkMat(0x2a2f36, 0.6, 0.5), 0.05, 0.99, 0.10, root);
-  const oil = mkCyl(0.083, 0.083, 0.008, 22, mkMat(0x8a5f16, 0.2, 0.3), 0.05, 1.004, 0.10, root);
-  const stream = mkCyl(0.007, 0.007, 0.10, 8, mkMat(0xb08a2a, 0.18, 0.35), 0.05, 1.045, 0.055, root);
+  const oil = mkCyl(0.083, 0.083, 0.008, 22, mkMat(0x8a5f16, 0.2, 0.3), 0.05, 1.019, 0.10, root);
+  const stream = mkCyl(0.007, 0.007, 0.10, 8, mkMat(0xb08a2a, 0.18, 0.35), 0.05, 1.035, 0.07, root);
   const level = mkBox(0.010, 0.08, 0.010, mkMat(0xd8c070, 0.5, 0.4), 0.145, 1.10, 0.0, root);
   oil.visible = false; stream.visible = false; level.visible = false;
   return {
