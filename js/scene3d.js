@@ -1340,7 +1340,8 @@ function buildAir(root) {
       lid.visible = a.coverOn !== false;
       latch.visible = lid.visible;
       for (const b of bolts) b.visible = lid.visible;
-      filt.position.y = 1.10 + (a.partOut ? 0.18 : 0);
+      filt.position.y = 1.10 + (a.partOut ? 0.10 : 0);
+      filt.position.z = a.partOut ? 0.04 : 0;
       for (const p of pleats) p.material = a.fresh ? paperNew : paperDirty;
     }
   };
@@ -1398,17 +1399,17 @@ function buildBrake(root) {
 }
 
 function buildOil(root) {
-  const blockMat = mkMat(0x3f464e, 0.5, 0.62), steel = mkMat(0xaab1ba, 0.3, 0.9);
+  const blockMat = mkMat(0x333941, 0.55, 0.55), steel = mkMat(0xaab1ba, 0.3, 0.9);
   // حامل خشب
   mkBox(0.34, 0.05, 0.30, mkMat(0x4a3727, 0.9, 0.05), 0.02, 0.955, 0.0, root);
   const grp = new THREE.Group(); grp.position.set(0.02, 1.10, 0.0); grp.rotation.x = -0.62; root.add(grp);
   mkBox(0.26, 0.17, 0.22, blockMat, 0, 0, 0, grp);
-  for (let k = 0; k < 5; k++) mkBox(0.28, 0.008, 0.24, mkMat(0x242a30, 0.6, 0.45), 0, -0.055 + k * 0.028, 0, grp);
+  for (let k = 0; k < 5; k++) mkBox(0.28, 0.008, 0.24, mkMat(0x1a1e23, 0.65, 0.4), 0, -0.055 + k * 0.028, 0, grp);
   const bolt = mkCyl(0.024, 0.024, 0.024, 6, steel, 0.05, -0.092, 0, grp);
   const filler = mkCyl(0.026, 0.026, 0.022, 14, mkMat(0xd0b040, 0.4, 0.45), -0.07, 0.098, 0.04, grp);
   const pan = mkCyl(0.095, 0.082, 0.05, 22, mkMat(0x2a2f36, 0.6, 0.5), 0.05, 0.99, 0.10, root);
-  const oil = mkCyl(0.083, 0.083, 0.008, 22, mkMat(0x6b4a12, 0.25, 0.25), 0.05, 1.002, 0.10, root);
-  const stream = mkCyl(0.006, 0.006, 0.07, 8, mkMat(0x8a6a1e, 0.2, 0.3), 0.05, 1.03, 0.06, root);
+  const oil = mkCyl(0.083, 0.083, 0.008, 22, mkMat(0x8a5f16, 0.2, 0.3), 0.05, 1.004, 0.10, root);
+  const stream = mkCyl(0.007, 0.007, 0.10, 8, mkMat(0xb08a2a, 0.18, 0.35), 0.05, 1.045, 0.055, root);
   const level = mkBox(0.010, 0.08, 0.010, mkMat(0xd8c070, 0.5, 0.4), 0.145, 1.10, 0.0, root);
   oil.visible = false; stream.visible = false; level.visible = false;
   return {
