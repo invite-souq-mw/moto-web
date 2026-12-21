@@ -127,7 +127,7 @@ class Workshop {
     const y = h - Math.max(92, h * 0.105);
     const z = { tools: [] };
     for (const t of this.tools) { z.tools.push({ id: t.id, label: t.label, x, y, w: cw, h: cw * 0.92 }); x += cw + gap; }
-    z.cancel = { x: 12, y: h * 0.10, w: 104, h: 46 };
+    z.cancel = { x: 12, y: h * 0.075, w: 104, h: 44 };
     z.back = { x: 12, y: h * 0.035, w: 48, h: 44 };
     z.start = { x: w - cw - 12, y: h - Math.max(92, h * 0.105) - cw * 0.92 - 14, w: cw, h: cw * 0.92 };
     this.zones = z;
@@ -342,8 +342,8 @@ class Workshop {
     if (this.msg && now < this.msgUntil) {
       ctx.fillStyle = 'rgba(10,14,20,0.92)';
       const tw = Math.min(w - 40, measure(ctx, this.msg, 14) + 34);
-      roundRect(ctx, (w - tw) / 2, h * 0.135, tw, 44, 12); ctx.fill();
-      text(ctx, this.msg, w / 2, h * 0.135 + 28, 14, '#ffe0a8', 'center', true);
+      roundRect(ctx, (w - tw) / 2, h * 0.205, tw, 44, 12); ctx.fill();
+      text(ctx, this.msg, w / 2, h * 0.205 + 28, 14, '#ffe0a8', 'center', true);
     }
   }
 }

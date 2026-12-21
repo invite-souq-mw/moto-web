@@ -1323,10 +1323,11 @@ function buildAir(root) {
   mkCyl(0.052, 0.052, 0.012, 16, mkMat(0x6a727c, 0.4, 0.8), 0.225, 1.08, -0.02, root, 0, Math.PI / 2);
   const lid = new THREE.Group(); lid.position.set(0, 1.178, 0); root.add(lid);
   mkBox(0.30, 0.026, 0.26, lidMat, 0, 0, 0, lid);
-  mkBox(0.16, 0.010, 0.04, mkMat(0x2c333a, 0.6, 0.2), 0, 0.017, -0.02, lid);
+  mkBox(0.13, 0.008, 0.05, mkMat(0x14181c, 0.9, 0.1), 0, 0.016, -0.03, lid);
+  for (let g = 0; g < 4; g++) mkBox(0.11, 0.006, 0.006, mkMat(0x565e66, 0.5, 0.5), 0, 0.021, -0.05 + g * 0.014, lid);
   for (const hz of [-0.10, 0.10]) mkCyl(0.012, 0.012, 0.03, 8, mkMat(0x6a727c, 0.4, 0.8), -0.148, 0, hz, lid, 0, Math.PI / 2);
   const bolts = [];
-  for (const bx of [-0.12, 0.12]) bolts.push(mkCyl(0.014, 0.014, 0.016, 6, metal, bx, 0.021, 0, lid));
+  for (const bx of [-0.115, 0.115]) bolts.push(mkCyl(0.019, 0.019, 0.020, 6, metal, bx, 0.024, 0, lid));
   const latch = mkBox(0.035, 0.02, 0.03, metal, 0.148, -0.012, 0, lid);
   const filt = new THREE.Group(); filt.position.set(0, 1.10, 0); root.add(filt);
   const paperDirty = mkMat(0x6b6152, 0.95, 0.02), paperNew = mkMat(0xe8e2d2, 0.9, 0.02);
@@ -1375,12 +1376,14 @@ function buildChain(root) {
 }
 
 function buildBrake(root) {
-  const discMat = mkMat(0xc2c9d1, 0.32, 1.0), calMat = mkMat(0x4a5058, 0.4, 0.7), padMat = mkMat(0x6a5642, 0.9, 0.1), newPad = mkMat(0xd8bf7a, 0.65, 0.2);
+  const discMat = mkMat(0xc8ced6, 0.3, 1.0), calMat = mkMat(0x8f969e, 0.42, 0.78), padMat = mkMat(0x6a5642, 0.9, 0.1), newPad = mkMat(0xd8bf7a, 0.65, 0.2);
   const grp = new THREE.Group(); grp.position.set(-0.02, 1.15, 0); root.add(grp);
   mkCyl(0.098, 0.098, 0.008, 34, discMat, 0, 0, 0, grp, Math.PI / 2, 0);
-  for (let k = 0; k < 10; k++) {
-    const t = (k / 10) * Math.PI * 2;
-    mkCyl(0.007, 0.007, 0.010, 8, mkMat(0x2a2f36, 0.8, 0.2), Math.cos(t) * 0.062, Math.sin(t) * 0.062, 0, grp, Math.PI / 2, 0);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.096, 0.005, 8, 40), mkMat(0xdfe4ea, 0.22, 1.0));
+  grp.add(rim);
+  for (let k = 0; k < 14; k++) {
+    const t = (k / 14) * Math.PI * 2;
+    mkCyl(0.0085, 0.0085, 0.012, 10, mkMat(0x1c2024, 0.85, 0.15), Math.cos(t) * 0.066, Math.sin(t) * 0.066, 0, grp, Math.PI / 2, 0);
   }
   mkCyl(0.030, 0.030, 0.022, 16, mkMat(0x6a727c, 0.45, 0.8), 0, 0, 0.012, grp, Math.PI / 2, 0);
   const cal = new THREE.Group(); cal.position.set(0.072, 0.055, 0.012); grp.add(cal);
@@ -1407,10 +1410,10 @@ function buildOil(root) {
   for (let k = 0; k < 5; k++) mkBox(0.28, 0.008, 0.24, mkMat(0x1a1e23, 0.65, 0.4), 0, -0.055 + k * 0.028, 0, grp);
   const bolt = mkCyl(0.024, 0.024, 0.024, 6, steel, 0.05, -0.092, 0, grp);
   const filler = mkCyl(0.026, 0.026, 0.022, 14, mkMat(0xd0b040, 0.4, 0.45), -0.07, 0.098, 0.04, grp);
-  const pan = mkCyl(0.095, 0.082, 0.05, 22, mkMat(0x2a2f36, 0.6, 0.5), 0.05, 0.99, 0.10, root);
-  const oil = mkCyl(0.083, 0.083, 0.008, 22, mkMat(0x8a5f16, 0.2, 0.3), 0.05, 1.019, 0.10, root);
-  const stream = mkCyl(0.007, 0.007, 0.10, 8, mkMat(0xb08a2a, 0.18, 0.35), 0.05, 1.035, 0.07, root);
-  const level = mkBox(0.010, 0.08, 0.010, mkMat(0xd8c070, 0.5, 0.4), 0.145, 1.10, 0.0, root);
+  const pan = mkCyl(0.072, 0.062, 0.085, 22, mkMat(0x23282e, 0.65, 0.45), 0.05, 0.995, 0.10, root);
+  const oil = mkCyl(0.064, 0.064, 0.008, 22, mkMat(0x5c3a08, 0.14, 0.45), 0.05, 1.028, 0.10, root);
+  const stream = mkCyl(0.007, 0.007, 0.10, 8, mkMat(0x6b4509, 0.16, 0.4), 0.05, 1.038, 0.07, root);
+  const level = mkBox(0.010, 0.08, 0.010, mkMat(0x8a6a18, 0.5, 0.4), 0.145, 1.10, 0.0, root);
   oil.visible = false; stream.visible = false; level.visible = false;
   return {
     anchor: new THREE.Vector3(0.07, 1.03, 0.05),
