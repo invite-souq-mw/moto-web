@@ -1221,140 +1221,204 @@ export function anchor(name) {
 
 export function isReady() { return ready; }
 
-// ===== ورشة الصيانة: طاولة وش السلندر والبوجيه =====
-let benchRoot = null, benchPlug = null, benchCap = null, benchIns = null, benchCam = null, benchHand = null;
-let benchParts = null;
+// ===== ورشة الصيانة: طاولة + قطعة لكل عطل =====
+let benchRoot = null, benchCam = null, benchJob = null, benchApi = null;
+const benchCamSpec = {
+  spark: { cam: [0.50, 1.66, 1.34], look: [0.01, 1.12, 0.00] },
+  air:   { cam: [0.50, 1.62, 1.26], look: [0.00, 1.12, 0.00] },
+  chain: { cam: [0.52, 1.58, 1.24], look: [0.00, 1.12, 0.00] },
+  brake: { cam: [0.50, 1.58, 1.20], look: [0.02, 1.14, 0.00] },
+  oil:   { cam: [0.52, 1.60, 1.28], look: [0.00, 1.10, 0.00] }
+};
 
-function benchBuild() {
-  if (benchRoot || !ready || !garage) return;
+function mkMat(color, rough, metal) { return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }); }
+function mkBox(w, h, d, mat, x, y, z, parent) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
+}
+function mkCyl(rt, rb, h, seg, mat, x, y, z, parent, rx, rz) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+  m.position.set(x, y, z); if (rx) m.rotation.x = rx; if (rz) m.rotation.z = rz;
+  m.castShadow = true; parent.add(m); return m;
+}
+
+function benchBuild(job) {
+  if (!ready || !garage) return;
+  if (benchRoot && benchJob === job) return;
+  if (benchRoot) { garage.scene.remove(benchRoot); benchRoot = null; benchApi = null; }
+  benchJob = job || 'spark';
   const scene = garage.scene;
   const root = new THREE.Group();
   root.position.set(0, 0, 1.25);
   root.rotation.y = -0.25;
   scene.add(root);
+  benchRoot = root;
 
-  // طاولة الورشة
-  const wood = new THREE.MeshStandardMaterial({ color: 0x3a2b1e, roughness: 0.9, metalness: 0.05 });
-  const top = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.07, 0.95), wood);
-  top.position.set(0, 0.90, 0);
-  top.receiveShadow = true;
-  root.add(top);
-  for (const sx of [-0.66, 0.66]) for (const sz of [-0.38, 0.38]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.90, 0.07), wood);
-    leg.position.set(sx, 0.45, sz);
-    root.add(leg);
-  }
+  const wood = mkMat(0x3a2b1e, 0.9, 0.05);
+  mkBox(1.5, 0.07, 0.95, wood, 0, 0.90, 0, root);
+  for (const sx of [-0.66, 0.66]) for (const sz of [-0.38, 0.38]) mkBox(0.07, 0.90, 0.07, wood, sx, 0.45, sz, root);
 
-  // وش سلندر حقيقي: جسم معدني بزعانف تبريد + غطا بمسامير + بئر بوجيه
-  const alu = new THREE.MeshStandardMaterial({ color: 0x3f454d, roughness: 0.38, metalness: 0.72 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.5, metalness: 0.55 });
-  const boltMat = new THREE.MeshStandardMaterial({ color: 0x9aa1aa, metalness: 0.9, roughness: 0.28 });
-  const block = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.20, 0.24), alu);
-  block.position.set(-0.02, 1.06, 0);
-  block.castShadow = true;
-  root.add(block);
-  for (let k = 0; k < 11; k++) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.008, 0.265), dark);
-    fin.position.set(-0.02, 0.978 + k * 0.0185, 0);
-    fin.castShadow = true;
-    root.add(fin);
-  }
-  const coverMat = new THREE.MeshStandardMaterial({ color: 0x2e343b, roughness: 0.42, metalness: 0.68 });
-  const cover = new THREE.Mesh(new THREE.BoxGeometry(0.215, 0.030, 0.195), coverMat);
-  cover.position.set(-0.02, 1.176, 0);
-  cover.castShadow = true;
-  root.add(cover);
-  const coverTop = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.016, 0.17), coverMat);
-  coverTop.position.set(-0.02, 1.196, 0);
-  root.add(coverTop);
-  const coverRidge = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.145), new THREE.MeshStandardMaterial({ color: 0x3b424a, roughness: 0.35, metalness: 0.75 }));
-  coverRidge.position.set(-0.045, 1.208, 0);
-  root.add(coverRidge);
-  for (const bx of [-0.078, 0.078]) for (const bz of [-0.072, 0.072]) {
-    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.013, 10), boltMat);
-    bolt.position.set(-0.02 + bx, 1.207, bz);
-    root.add(bolt);
-  }
-  const well = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.08, 22), new THREE.MeshStandardMaterial({ color: 0x101317, roughness: 0.92 }));
-  well.position.set(0.055, 1.15, 0);
-  root.add(well);
-  const wellRing = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.008, 8, 24), alu);
-  wellRing.rotation.x = Math.PI / 2;
-  wellRing.position.set(0.055, 1.194, 0);
-  root.add(wellRing);
-
-  // البوجيه قاعد جوّا الراس
-  const grp = new THREE.Group();
-  grp.position.set(0.055, 1.155, 0);
-  const steel = new THREE.MeshStandardMaterial({ color: 0xd3d8de, metalness: 1.0, roughness: 0.26 });
-  const dirty = new THREE.MeshStandardMaterial({ color: 0x7a6a52, metalness: 0.15, roughness: 0.95 });
-  const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.032, 6), steel);
-  hex.position.y = 0.048; grp.add(hex);
-  const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.009, 18), steel);
-  rib.position.y = 0.068; grp.add(rib);
-  benchIns = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.017, 0.055, 18), dirty);
-  benchIns.position.y = 0.092; grp.add(benchIns);
-  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.018, 8), steel);
-  tip.position.y = 0.128; grp.add(tip);
-  benchCap = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.02, 0.022), new THREE.MeshStandardMaterial({ color: 0x12151a, roughness: 0.7, metalness: 0.3 }));
-  benchCap.position.y = 0.143; grp.add(benchCap);
-  grp.castShadow = true;
-  root.add(grp);
-
-  // خلفية ورشة: لوح ورفوف وعدة معلقة
-  const boardMat = new THREE.MeshStandardMaterial({ color: 0x241b14, roughness: 0.97 });
-  const backBoard = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.15, 0.03), boardMat);
-  backBoard.position.set(-0.02, 1.28, -0.62);
-  root.add(backBoard);
-  for (const sy of [1.10, 1.52]) {
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.03, 0.2), new THREE.MeshStandardMaterial({ color: 0x3a2a1d, roughness: 0.92 }));
-    shelf.position.set(-0.02, sy, -0.52);
-    root.add(shelf);
-  }
+  mkBox(1.7, 1.15, 0.03, mkMat(0x241b14, 0.97, 0), -0.02, 1.28, -0.62, root);
+  for (const sy of [1.10, 1.52]) mkBox(1.66, 0.03, 0.2, mkMat(0x3a2a1d, 0.92, 0), -0.02, sy, -0.52, root);
   for (let i = 0; i < 6; i++) {
-    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.075, 12), new THREE.MeshStandardMaterial({ color: [0x8a5a2b, 0x3f6b52, 0x7a3b34, 0x556070][i % 4], roughness: 0.6, metalness: 0.35 }));
-    can.position.set(-0.62 + i * 0.115, 1.155, -0.52);
-    can.castShadow = true;
-    root.add(can);
+    mkCyl(0.028, 0.028, 0.075, 12, mkMat([0x8a5a2b, 0x3f6b52, 0x7a3b34, 0x556070][i % 4], 0.6, 0.35), -0.62 + i * 0.115, 1.155, -0.52, root);
   }
   for (let i = 0; i < 4; i++) {
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.14, 0.012), new THREE.MeshStandardMaterial({ color: 0x8f969f, metalness: 0.85, roughness: 0.35 }));
-    handle.position.set(0.30 + i * 0.09, 1.36, -0.60);
-    root.add(handle);
-    const head2 = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.008, 6, 14), new THREE.MeshStandardMaterial({ color: 0x8f969f, metalness: 0.85, roughness: 0.35 }));
-    head2.position.set(0.30 + i * 0.09, 1.44, -0.60);
-    root.add(head2);
+    mkBox(0.016, 0.14, 0.012, mkMat(0x8f969f, 0.35, 0.85), 0.30 + i * 0.09, 1.36, -0.60, root);
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.008, 6, 14), mkMat(0x8f969f, 0.35, 0.85));
+    r.position.set(0.30 + i * 0.09, 1.44, -0.60); root.add(r);
   }
 
-  benchRoot = root;
-  benchPlug = grp;
-  benchParts = { block, hex };
-  benchPlug.userData.base = new THREE.Vector3(0.055, 1.155, 0);
-  benchPlug.userData.clean = new THREE.MeshStandardMaterial({ color: 0xf2eee4, metalness: 0.1, roughness: 0.5 });
-  benchPlug.userData.dirty = dirty;
-
-  // إضاءة الورشة على الطاولة
   const spot = new THREE.SpotLight(0xfff0d8, 2.4, 6, 0.85, 0.55, 1.4);
   spot.position.set(0.6, 2.6, 1.9);
   spot.target.position.set(0, 1.05, 1.25);
   root.add(spot); root.add(spot.target);
+
+  benchApi = benchJob === 'air' ? buildAir(root)
+    : benchJob === 'chain' ? buildChain(root)
+    : benchJob === 'brake' ? buildBrake(root)
+    : benchJob === 'oil' ? buildOil(root)
+    : buildSpark(root);
 }
 
-export function benchSet(s) {
-  benchBuild();
-  if (!benchPlug) return;
-  const st = s || {};
-  const b = benchPlug.userData.base;
-  benchPlug.rotation.y = st.rot || 0;
-  benchPlug.rotation.x = st.lift ? -0.10 : 0;
-  benchPlug.position.set(b.x, b.y + (st.lift || 0) * 0.24, b.z);
-  if (benchCap) benchCap.visible = st.capOn !== false;
-  benchIns.material = st.clean ? benchPlug.userData.clean : benchPlug.userData.dirty;
+function buildSpark(root) {
+  const alu = mkMat(0x3f454d, 0.38, 0.72), dark = mkMat(0x1b1f24, 0.5, 0.55), boltMat = mkMat(0x9aa1aa, 0.28, 0.9);
+  mkBox(0.26, 0.20, 0.24, alu, -0.02, 1.06, 0, root);
+  for (let k = 0; k < 11; k++) mkBox(0.285, 0.008, 0.265, dark, -0.02, 0.978 + k * 0.0185, 0, root);
+  const coverMat = mkMat(0x2e343b, 0.42, 0.68);
+  mkBox(0.215, 0.030, 0.195, coverMat, -0.02, 1.176, 0, root);
+  mkBox(0.19, 0.016, 0.17, coverMat, -0.02, 1.196, 0, root);
+  mkBox(0.11, 0.012, 0.145, mkMat(0x3b424a, 0.35, 0.75), -0.045, 1.208, 0, root);
+  for (const bx of [-0.078, 0.078]) for (const bz of [-0.072, 0.072]) mkCyl(0.011, 0.011, 0.013, 10, boltMat, -0.02 + bx, 1.207, bz, root);
+  mkCyl(0.046, 0.046, 0.08, 22, mkMat(0x101317, 0.92, 0.1), 0.055, 1.15, 0, root);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.008, 8, 24), alu);
+  ring.rotation.x = Math.PI / 2; ring.position.set(0.055, 1.194, 0); root.add(ring);
+
+  const grp = new THREE.Group(); grp.position.set(0.055, 1.155, 0); root.add(grp);
+  const steel = mkMat(0xd3d8de, 0.26, 1.0);
+  const dirty = mkMat(0x7a6a52, 0.95, 0.15), clean = mkMat(0xf2eee4, 0.5, 0.1);
+  mkCyl(0.026, 0.026, 0.032, 6, steel, 0, 0.048, 0, grp);
+  mkCyl(0.018, 0.018, 0.009, 18, steel, 0, 0.068, 0, grp);
+  const ins = mkCyl(0.014, 0.017, 0.055, 18, dirty, 0, 0.092, 0, grp);
+  mkCyl(0.006, 0.006, 0.018, 8, steel, 0, 0.128, 0, grp);
+  const cap = mkBox(0.022, 0.02, 0.022, mkMat(0x12151a, 0.7, 0.3), 0, 0.143, 0, grp);
+
+  return {
+    anchor: new THREE.Vector3(0.055, 1.20, 0),
+    apply(a) {
+      grp.rotation.y = a.rot || 0;
+      grp.rotation.x = a.partOut ? -0.10 : 0;
+      grp.position.y = 1.155 + (a.partOut ? 0.13 : 0);
+      cap.visible = a.capOn !== false;
+      ins.material = a.fresh ? clean : dirty;
+    }
+  };
+}
+
+function buildAir(root) {
+  const plastic = mkMat(0x1d2126, 0.72, 0.12), metal = mkMat(0x9aa1aa, 0.3, 0.9);
+  mkBox(0.28, 0.17, 0.24, plastic, 0, 1.075, 0, root);
+  mkBox(0.24, 0.02, 0.20, mkMat(0x0e1116, 0.95, 0.05), 0, 1.158, 0, root);
+  const lid = new THREE.Group(); lid.position.set(0, 1.172, 0); root.add(lid);
+  mkBox(0.30, 0.028, 0.26, plastic, 0, 0, 0, lid);
+  mkBox(0.20, 0.012, 0.05, mkMat(0x2c333a, 0.6, 0.2), 0, 0.018, 0, lid);
+  const bolts = [];
+  for (const bx of [-0.11, 0.11]) bolts.push(mkCyl(0.012, 0.012, 0.014, 10, metal, bx, 0.022, 0, lid));
+  const filt = new THREE.Group(); filt.position.set(0, 1.10, 0); root.add(filt);
+  const paperDirty = mkMat(0x6b6152, 0.95, 0.02), paperNew = mkMat(0xe8e2d2, 0.9, 0.02);
+  const pleats = [];
+  for (let k = 0; k < 6; k++) pleats.push(mkBox(0.20, 0.008, 0.18, paperDirty, 0, k * 0.011, 0, filt));
+  mkBox(0.21, 0.075, 0.015, mkMat(0x2a2f36, 0.8, 0.1), 0, 0.028, 0.085, filt);
+  return {
+    anchor: new THREE.Vector3(0, 1.16, 0),
+    apply(a) {
+      lid.visible = a.coverOn !== false;
+      for (const b of bolts) b.visible = lid.visible;
+      filt.position.y = 1.10 + (a.partOut ? 0.17 : 0);
+      for (const p of pleats) p.material = a.fresh ? paperNew : paperDirty;
+    }
+  };
+}
+
+function buildChain(root) {
+  const steel = mkMat(0x8e959e, 0.35, 0.85), darkSteel = mkMat(0x3a4048, 0.45, 0.8);
+  const grp = new THREE.Group(); grp.position.set(-0.02, 1.13, 0); root.add(grp);
+  mkCyl(0.085, 0.085, 0.018, 26, steel, 0, 0, 0, grp, Math.PI / 2, 0);
+  for (let k = 0; k < 18; k++) {
+    const t = (k / 18) * Math.PI * 2;
+    mkBox(0.016, 0.016, 0.016, darkSteel, Math.cos(t) * 0.09, Math.sin(t) * 0.09, 0, grp);
+  }
+  const chainRing = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.011, 8, 40), mkMat(0x4a5058, 0.5, 0.75));
+  grp.add(chainRing);
+  const nut = mkCyl(0.034, 0.034, 0.028, 6, steel, 0, 0, 0.03, grp, Math.PI / 2, 0);
+  mkCyl(0.012, 0.012, 0.05, 10, steel, 0, 0, 0.05, grp, Math.PI / 2, 0);
+  const adj = mkBox(0.05, 0.03, 0.03, darkSteel, 0.10, -0.07, 0.03, grp);
+  mkCyl(0.010, 0.010, 0.09, 10, steel, 0.10, -0.07, 0.03, grp, 0, Math.PI / 2);
+  const grease = mkMat(0x2b1d0f, 0.35, 0.35), plain = mkMat(0x4a5058, 0.5, 0.75);
+  return {
+    anchor: new THREE.Vector3(-0.02, 1.13, 0.02),
+    apply(a) {
+      chainRing.scale.set(1, a.loose ? 1.0 : 0.82, 1);
+      chainRing.position.y = a.loose ? -0.012 : 0;
+      nut.rotation.z = a.nutLoose ? 0.5 : 0;
+      adj.position.x = 0.10 - (a.tight ? 0.018 : 0);
+      chainRing.material = a.grease ? grease : plain;
+    }
+  };
+}
+
+function buildBrake(root) {
+  const steel = mkMat(0xa9b0b9, 0.3, 0.95), calMat = mkMat(0x3d434b, 0.45, 0.6), padMat = mkMat(0x5a4a3a, 0.9, 0.1), newPad = mkMat(0xc8b070, 0.7, 0.2);
+  const grp = new THREE.Group(); grp.position.set(-0.02, 1.14, 0); root.add(grp);
+  mkCyl(0.10, 0.10, 0.012, 30, steel, 0, 0, 0, grp, Math.PI / 2, 0);
+  mkCyl(0.03, 0.03, 0.03, 16, mkMat(0x2a2f36, 0.5, 0.6), 0, 0, 0.02, grp, Math.PI / 2, 0);
+  const cal = new THREE.Group(); cal.position.set(0.085, 0.02, 0.02); grp.add(cal);
+  mkBox(0.075, 0.10, 0.055, calMat, 0, 0, 0, cal);
+  const bolts = [mkCyl(0.011, 0.011, 0.014, 10, steel, 0, 0.036, 0.03, cal, Math.PI / 2, 0), mkCyl(0.011, 0.011, 0.014, 10, steel, 0, -0.036, 0.03, cal, Math.PI / 2, 0)];
+  const pads = [mkBox(0.055, 0.03, 0.008, padMat, -0.03, 0.02, 0, cal), mkBox(0.055, 0.03, 0.008, padMat, -0.03, -0.02, 0, cal)];
+  return {
+    anchor: new THREE.Vector3(0.06, 1.16, 0.02),
+    apply(a) {
+      cal.position.x = 0.085 + (a.partOut ? 0.10 : 0);
+      for (const b of bolts) b.visible = a.coverOn !== false;
+      for (const p of pads) p.material = a.fresh ? newPad : padMat;
+    }
+  };
+}
+
+function buildOil(root) {
+  const block = mkMat(0x3a4048, 0.5, 0.6), steel = mkMat(0x9aa1aa, 0.3, 0.9);
+  mkBox(0.26, 0.16, 0.22, block, 0, 1.07, 0, root);
+  for (let k = 0; k < 5; k++) mkBox(0.28, 0.008, 0.24, mkMat(0x22272d, 0.6, 0.4), 0, 1.00 + k * 0.026, 0, root);
+  const bolt = mkCyl(0.024, 0.024, 0.022, 6, steel, 0.05, 0.975, 0, root);
+  mkCyl(0.10, 0.085, 0.055, 22, mkMat(0x2a2f36, 0.6, 0.5), 0.05, 0.955, 0.02, root);
+  const oil = mkCyl(0.088, 0.088, 0.008, 22, mkMat(0x6b4a12, 0.25, 0.2), 0.05, 0.968, 0.02, root);
+  const stream = mkCyl(0.006, 0.006, 0.09, 8, mkMat(0x8a6a1e, 0.2, 0.3), 0.05, 1.00, 0, root);
+  const filler = mkCyl(0.028, 0.028, 0.02, 14, mkMat(0xd0b040, 0.4, 0.4), -0.07, 1.16, 0.05, root);
+  const level = mkBox(0.012, 0.09, 0.012, mkMat(0xc8b060, 0.5, 0.4), 0.12, 1.09, -0.06, root);
+  oil.visible = false; stream.visible = false; level.visible = false;
+  return {
+    anchor: new THREE.Vector3(0.05, 1.02, 0),
+    apply(a) {
+      filler.visible = a.capOn !== false;
+      bolt.rotation.y = a.rot || 0;
+      bolt.position.y = 0.975 - (a.drained ? 0.012 : 0);
+      stream.visible = !!a.drained && !a.boltBack;
+      oil.visible = !!a.drained;
+      level.visible = !!a.filled;
+    }
+  };
+}
+
+export function benchSet(job, anim) {
+  if (!ready || !garage) return;
+  benchBuild(job || 'spark');
+  if (benchApi && benchApi.apply) benchApi.apply(anim || {});
 }
 
 export function renderBench(o) {
   if (!ready) return;
-  benchBuild();
+  benchBuild(benchJob || 'spark');
   const g = garage;
   const cam = benchCam = g.camera;
   const W = renderer.domElement.clientWidth || window.innerWidth;
@@ -1364,8 +1428,9 @@ export function renderBench(o) {
   cam.near = 0.05; cam.far = 80;
   if (benchRoot) {
     benchRoot.updateMatrixWorld(true);
-    const cp = new THREE.Vector3(0.50, 1.66, 1.34); benchRoot.localToWorld(cp);
-    const lp = new THREE.Vector3(0.01, 1.12, 0.0); benchRoot.localToWorld(lp);
+    const spec = benchCamSpec[benchJob] || benchCamSpec.spark;
+    const cp = new THREE.Vector3(spec.cam[0], spec.cam[1], spec.cam[2]); benchRoot.localToWorld(cp);
+    const lp = new THREE.Vector3(spec.look[0], spec.look[1], spec.look[2]); benchRoot.localToWorld(lp);
     cam.position.copy(cp);
     cam.lookAt(lp);
   }
@@ -1377,15 +1442,14 @@ export function renderBench(o) {
 }
 
 export function benchProject(W, H) {
-  if (!benchPlug || !benchCam) return { x: (W || 0) * 0.5, y: (H || 0) * 0.42 };
-  const v = new THREE.Vector3();
-  benchPlug.localToWorld(v.set(0, 0.07, 0));
+  if (!benchApi || !benchCam) return { x: (W || 0) * 0.5, y: (H || 0) * 0.42 };
+  const v = benchApi.anchor.clone();
+  benchRoot.localToWorld(v);
   v.project(benchCam);
   return { x: (v.x * 0.5 + 0.5) * (W || window.innerWidth), y: (1 - (v.y * 0.5 + 0.5)) * (H || window.innerHeight) };
 }
 
 export function benchInfo() {
-  if (!benchPlug || !benchCam) return 'n/a';
-  const wp = new THREE.Vector3(); benchPlug.getWorldPosition(wp);
-  return 'plug ' + wp.toArray().map(v => v.toFixed(2)).join(',');
+  if (!benchApi || !benchCam) return 'n/a';
+  return 'job ' + benchJob;
 }

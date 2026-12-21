@@ -147,9 +147,7 @@ async function boot() {
   workshop.onExit = () => { game.screen = SCREEN.GARAGE; };
   garage = new Garage();
   garage.onJobOpen = (id) => {
-    if (id === 'spark') { workshop.open(id); game.screen = SCREEN.WORK; return true; }
-    garage.activeJob = garage.jobs.findIndex(j => j.id === id);
-    garage.step = 0; garage.panelOpen = true; return true;
+    workshop.open(id); game.screen = SCREEN.WORK; return true;
   };
   garage.onToast = (m, k, ms) => toast(m, k, ms);
   garage.onFixed = () => { game.fixed = garage.fixed; saveProgress(); };

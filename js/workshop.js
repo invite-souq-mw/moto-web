@@ -1,68 +1,113 @@
 'use strict';
 
 // ============ ورشة الصيانة: شغل بالإيد ============
-const WS_TOOLS = [
-  { id: 'hand',    label: 'إيد' },
-  { id: 'wrench16', label: 'مفتاح ١٦' },
-  { id: 'wrench',  label: 'إنجليزي' },
-  { id: 'plier',   label: 'بنسة' },
-  { id: 'newplug', label: 'بوجيه جديد' }
+const WS_TOOLS_BASE = [
+  { id: 'hand', label: 'إيد' }
 ];
+
+const WS_JOBS = {
+  spark: {
+    part: 'البوجيه',
+    tools: [{ id: 'hand', label: 'إيد' }, { id: 'wrench16', label: 'مفتاح ١٦' }, { id: 'wrench', label: 'إنجليزي' }, { id: 'plier', label: 'بنسة' }, { id: 'newplug', label: 'بوجيه جديد' }],
+    steps: [
+      { act: 'tool', tool: 'hand', tip: 'اسحب كابل البوجيه بإيدك', ok: 'الكابل اتفك', vis: { capOn: false } },
+      { act: 'turn', tool: 'wrench16', need: 3, tip: 'حط مفتاح ١٦ على البوجيه ولف' },
+      { act: 'tool', tool: 'hand', tip: 'اسحب البوجيه بره', ok: 'البوجيه طلع مليان كربون', vis: { partOut: true } },
+      { act: 'tool', tool: 'newplug', tip: 'هات البوجيه الجديد وركّبه', ok: 'البوجيه الجديد في مكانه', vis: { partOut: false, fresh: true } },
+      { act: 'turn', tool: 'wrench16', need: 3, dir: -1, tip: 'اقفل البوجيه الجديد بالمفتاح' },
+      { act: 'tool', tool: 'hand', tip: 'رجّع الكابل على البوجيه', ok: 'الكابل رجع', vis: { capOn: true } },
+      { act: 'tap', tool: 'start', tip: 'دوس مارش ودوّر', ok: 'الموتور لقط والورشة هديت' }
+    ]
+  },
+  air: {
+    part: 'فلتر الهوا',
+    tools: [{ id: 'hand', label: 'إيد' }, { id: 'screwdriver', label: 'مفك' }, { id: 'wrench16', label: 'مفتاح ١٦' }, { id: 'plier', label: 'بنسة' }, { id: 'newfilter', label: 'فلتر جديد' }],
+    steps: [
+      { act: 'turn', tool: 'screwdriver', need: 2, tip: 'فك مسماري غطا علبة الفلتر بالمفك', ok: 'الغطا اتفك', vis: { coverOn: false } },
+      { act: 'tool', tool: 'hand', tip: 'اسحب الفلتر القديم براحة', ok: 'الفلتر مليان تراب', vis: { partOut: true } },
+      { act: 'tool', tool: 'newfilter', tip: 'حط الفلتر الجديد مكانه', ok: 'الفلتر الجديد راكب', vis: { partOut: false, fresh: true } },
+      { act: 'tool', tool: 'hand', tip: 'رجّع الغطا واضغطه', ok: 'الغطا رجع', vis: { coverOn: true } },
+      { act: 'tap', tool: 'start', tip: 'دوّر وافتح البنزين', ok: 'السحب رجع طبيعي والموتور مش بيتخنق' }
+    ]
+  },
+  chain: {
+    part: 'السلسلة',
+    tools: [{ id: 'hand', label: 'إيد' }, { id: 'wrench', label: 'إنجليزي' }, { id: 'wrench16', label: 'مفتاح ١٦' }, { id: 'plier', label: 'بنسة' }, { id: 'grease', label: 'شحم' }],
+    steps: [
+      { act: 'tool', tool: 'hand', tip: 'اتأكد من رخاوة السلسلة بإيدك', ok: 'رخاوة أكتر من ٣ سم — محتاجة شد', vis: { loose: true } },
+      { act: 'turn', tool: 'wrench', need: 3, tip: 'فك صامولة العجل الخلفي بالإنجليزي', ok: 'الصامولة اتفكت', vis: { nutLoose: true } },
+      { act: 'turn', tool: 'wrench', need: 2, tip: 'اربط شداد السلسلة لحد الرخاوة الصح', ok: 'الرخاوة بقت ٢ سم', vis: { tight: true, loose: false } },
+      { act: 'tool', tool: 'grease', tip: 'شحّم السلسلة وهي بتلف', ok: 'السلسلة اتشحمت', vis: { grease: true } },
+      { act: 'turn', tool: 'wrench', need: 2, dir: -1, tip: 'اقفل صامولة العجل تاني', ok: 'الصامولة اتقفلت' },
+      { act: 'tap', tool: 'start', tip: 'امشي بالعجل وشوف الصوت', ok: 'الطقطقة راحت' }
+    ]
+  },
+  brake: {
+    part: 'الفرامل',
+    tools: [{ id: 'hand', label: 'إيد' }, { id: 'wrench', label: 'إنجليزي' }, { id: 'wrench16', label: 'مفتاح ١٦' }, { id: 'plier', label: 'بنسة' }, { id: 'newpads', label: 'تيل جديد' }],
+    steps: [
+      { act: 'turn', tool: 'wrench', need: 2, tip: 'فك مسماري الكاليبر', ok: 'الكاليبر اتفك', vis: { coverOn: false } },
+      { act: 'tool', tool: 'hand', tip: 'اسحب التيل القديم', ok: 'التيل بقى حديد على حديد', vis: { partOut: true } },
+      { act: 'tool', tool: 'newpads', tip: 'ركّب التيل الجديد في الكاليبر', ok: 'التيل الجديد راكب', vis: { partOut: false, fresh: true } },
+      { act: 'tool', tool: 'hand', tip: 'رجّع الكاليبر مكانه', ok: 'الكاليبر رجع', vis: { coverOn: true } },
+      { act: 'tap', tool: 'start', tip: 'اضغط الفرامل وامشي شوية', ok: 'الفرامل بقت ماسكة من أول لمسة' }
+    ]
+  },
+  oil: {
+    part: 'صامولة الزيت',
+    tools: [{ id: 'hand', label: 'إيد' }, { id: 'wrench16', label: 'مفتاح ١٦' }, { id: 'wrench', label: 'إنجليزي' }, { id: 'plier', label: 'بنسة' }, { id: 'newoil', label: 'زيت جديد' }],
+    steps: [
+      { act: 'tool', tool: 'hand', tip: 'افتح غطا الزيت وشوف المقاس', ok: 'الزيت تحت العلامة — ناقص', vis: { capOn: false } },
+      { act: 'turn', tool: 'wrench16', need: 2, tip: 'فك صامولة التصريف بالمفتاح', ok: 'الزيت القديم بينزل', vis: { drained: true } },
+      { act: 'turn', tool: 'wrench16', need: 2, dir: -1, tip: 'اقفل صامولة التصريف', ok: 'الصامولة اتقفلت', vis: { boltBack: true } },
+      { act: 'tool', tool: 'newoil', tip: 'حط زيت جديد للمقاس', ok: 'الزيت اتملى للمقاس', vis: { filled: true, capOn: true } },
+      { act: 'tap', tool: 'start', tip: 'دوّر دقيقة وشوف المقاس', ok: 'الموتور هدي وصوته بقى طبيعي' }
+    ]
+  }
+};
 
 class Workshop {
   constructor() {
-    this.job = null;
+    this.job = 'spark';
+    this.def = WS_JOBS.spark;
+    this.tools = WS_JOBS.spark.tools;
+    this.steps = WS_JOBS.spark.steps;
     this.i = 0;
-    this.drag = null;      // { tool, x, y }
-    this.turn = null;      // { tool, ang, last, turns, need }
+    this.drag = null;
+    this.turn = null;
     this.msg = '';
     this.msgUntil = 0;
     this.done = false;
     this.t = 0;
-    this.anim = { rot: 0, lift: 0, capOn: true, clean: false };
+    this.anim = this.blankAnim();
     this.target = { x: 0, y: 0 };
     this.zones = {};
     this.onExit = null;
-    this.scripts = {
-      spark: [
-        { act: 'tool', tool: 'hand',    tip: 'اسحب كابل البوجيه بإيدك', ok: 'الكابل اتفك' },
-        { act: 'turn', tool: 'wrench16', need: 3, tip: 'حط مفتاح ١٦ على البوجيه ولف' },
-        { act: 'tool', tool: 'hand',    tip: 'اسحب البوجيه بره', ok: 'البوجيه طلع مليان كربون' },
-        { act: 'tool', tool: 'newplug', tip: 'هات البوجيه الجديد من الصندوق وركّبه', ok: 'البوجيه الجديد في مكانه' },
-        { act: 'turn', tool: 'wrench16', need: 3, tip: 'اقفل البوجيه الجديد بالمفتاح' },
-        { act: 'tool', tool: 'hand',    tip: 'رجّع الكابل على البوجيه', ok: 'الكابل رجع' },
-        { act: 'tap',  tool: 'start',   tip: 'دوس مارش ودوّر', ok: 'الموتور لقط والورشة هديت' }
-      ]
-    };
   }
 
+  blankAnim() { return { rot: 0, capOn: true, partOut: false, fresh: false, coverOn: true, loose: false, nutLoose: false, tight: false, grease: false, drained: false, boltBack: false, filled: false }; }
+
   open(jobId) {
-    this.job = jobId;
-    this.steps = this.scripts[jobId] || this.scripts.spark;
+    this.job = WS_JOBS[jobId] ? jobId : 'spark';
+    this.def = WS_JOBS[this.job];
+    this.tools = this.def.tools;
+    this.steps = this.def.steps;
     this.i = 0; this.drag = null; this.turn = null; this.done = false;
-    this.anim = { rot: 0, lift: 0, capOn: true, clean: false };
+    this.anim = this.blankAnim();
     this.msg = ''; this.msgUntil = 0;
     this.push3d();
   }
 
   push3d() {
-    try { if (window.S3D && S3D.benchSet) S3D.benchSet(this.anim); } catch (e) { /* المشهد لسه بيتبني */ }
+    try { if (window.S3D && S3D.benchSet) S3D.benchSet(this.job, this.anim); } catch (e) { /* المشهد لسه بيتبني */ }
   }
 
   step() { return this.steps[Math.min(this.i, this.steps.length - 1)]; }
 
   say(m, ms) { this.msg = m; this.msgUntil = performance.now() + (ms || 2200); }
 
-  // نتيجة تنفيذ خطوة على المشهد
   applyStep(s) {
-    if (s.act === 'turn') {
-      if (s.tool === 'wrench16' && this.i === 1) { this.anim.lift = 0.02; }
-      if (s.tool === 'wrench16' && this.i === 4) { this.anim.clean = true; }
-    }
-    if (this.i === 0) { this.anim.capOn = false; this.say('الكابل اتفك. شوف البوجيه تحته.'); }
-    if (this.i === 2) { this.anim.lift = 0.55; this.say('البوجيه طلع — بص عليه: كربون ومبلول.'); }
-    if (this.i === 3) { this.anim.lift = 0.0; this.anim.clean = true; this.say('بوجيه جديد راكب، لسه محتاج يتقفل.'); }
-    if (this.i === 5) { this.anim.capOn = true; this.say('الكابل رجع مكانه.'); }
+    if (s.vis) Object.assign(this.anim, s.vis);
     this.push3d();
   }
 
@@ -77,11 +122,11 @@ class Workshop {
   layout(w, h) {
     const cw = Math.min(w * 0.185, 86);
     const gap = Math.min(w * 0.022, 12);
-    const total = WS_TOOLS.length * cw + (WS_TOOLS.length - 1) * gap;
+    const total = this.tools.length * cw + (this.tools.length - 1) * gap;
     let x = (w - total) / 2;
     const y = h - Math.max(92, h * 0.105);
     const z = { tools: [] };
-    for (const t of WS_TOOLS) { z.tools.push({ id: t.id, label: t.label, x, y, w: cw, h: cw * 0.92 }); x += cw + gap; }
+    for (const t of this.tools) { z.tools.push({ id: t.id, label: t.label, x, y, w: cw, h: cw * 0.92 }); x += cw + gap; }
     z.cancel = { x: 12, y: h * 0.10, w: 104, h: 46 };
     z.back = { x: 12, y: h * 0.035, w: 48, h: 44 };
     z.start = { x: w - cw - 12, y: h - Math.max(92, h * 0.105) - cw * 0.92 - 14, w: cw, h: cw * 0.92 };
@@ -124,7 +169,7 @@ class Workshop {
       while (d < -Math.PI) d += Math.PI * 2;
       this.turn.last = a;
       const s = this.step();
-      const dir = s.tool === 'wrench16' && this.i === 4 ? -1 : 1;
+      const dir = s.dir === -1 ? -1 : 1;
       if (d * dir > 0) this.turn.acc += d * dir;
       else this.turn.acc = Math.max(0, this.turn.acc - Math.abs(d) * 0.4);
       this.anim.rot = this.turn.acc * 0.9;
@@ -153,8 +198,8 @@ class Workshop {
     if (s.act === 'tap') return true;
 
     if (tool !== s.tool) {
-      const nm = { hand: 'إيدك', wrench16: 'مفتاح ١٦', wrench: 'الإنجليزي', plier: 'البنسة', newplug: 'البوجيه' };
-      this.say('الأداة دي مش على المقاس — محتاج ' + (s.tool === 'hand' ? 'إيدك' : nm[s.tool] || 'أداة تانية'));
+      const want = (this.tools.find(t => t.id === s.tool) || {}).label || 'أداة تانية';
+      this.say('الأداة دي مش على المقاس — محتاج ' + (s.tool === 'hand' ? 'إيدك' : want));
       return true;
     }
 
@@ -214,13 +259,13 @@ class Workshop {
         const lx = this.target.x, ly = this.target.y - r - 26;
         ctx.save();
         ctx.font = '600 12.5px system-ui, sans-serif';
-        const tw = ctx.measureText('البوجيه').width + 18;
+        const tw = ctx.measureText(this.def.part).width + 18;
         ctx.fillStyle = 'rgba(8,12,18,0.82)';
         roundRect(ctx, lx - tw / 2, ly - 15, tw, 22, 11); ctx.fill();
         ctx.strokeStyle = 'rgba(120,200,255,0.45)'; ctx.lineWidth = 1; ctx.stroke();
         ctx.restore();
-        text(ctx, 'البوجيه', lx, ly, 12.5, '#e6eff8', 'center', true);
-        if (this.anim && this.anim.lift > 0.05) {
+        text(ctx, this.def.part, lx, ly, 12.5, '#e6eff8', 'center', true);
+        if (this.anim && this.anim.partOut) {
           // ظل ناعم تحت القطعة + أيقونة إيد بسيطة
           ctx.save();
           const g2 = ctx.createRadialGradient(this.target.x, this.target.y + r * 0.55, 2, this.target.x, this.target.y + r * 0.55, r * 0.95);
@@ -335,6 +380,39 @@ function drawToolIcon(ctx, id, cx, cy, s) {
     roundRect(ctx, -s * 0.12, -s * 0.05, s * 0.24, s * 0.42, s * 0.08); ctx.fill();
     ctx.fillStyle = '#aeb6bf';
     roundRect(ctx, -s * 0.06, s * 0.34, s * 0.12, s * 0.14, s * 0.03); ctx.fill();
+  } else if (id === 'screwdriver') {
+    ctx.strokeStyle = '#c9d3dd'; ctx.lineWidth = s * 0.13;
+    ctx.beginPath(); ctx.moveTo(-s * 0.30, s * 0.40); ctx.lineTo(s * 0.22, -s * 0.20); ctx.stroke();
+    ctx.strokeStyle = '#e0b060'; ctx.lineWidth = s * 0.30;
+    ctx.beginPath(); ctx.moveTo(-s * 0.44, s * 0.34); ctx.lineTo(-s * 0.18, s * 0.10); ctx.stroke();
+  } else if (id === 'newfilter') {
+    ctx.fillStyle = '#e8e2d2';
+    roundRect(ctx, -s * 0.40, -s * 0.30, s * 0.80, s * 0.56, s * 0.06); ctx.fill();
+    ctx.strokeStyle = '#b9b0a0'; ctx.lineWidth = s * 0.05;
+    for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(-s * 0.34, k * s * 0.11); ctx.lineTo(s * 0.34, k * s * 0.11); ctx.stroke(); }
+    ctx.fillStyle = '#2a2f36';
+    roundRect(ctx, -s * 0.42, s * 0.28, s * 0.84, s * 0.12, s * 0.05); ctx.fill();
+  } else if (id === 'grease') {
+    ctx.fillStyle = '#d0a040';
+    roundRect(ctx, -s * 0.24, -s * 0.10, s * 0.48, s * 0.50, s * 0.08); ctx.fill();
+    ctx.fillStyle = '#8a6a1e';
+    roundRect(ctx, -s * 0.10, -s * 0.34, s * 0.20, s * 0.26, s * 0.05); ctx.fill();
+    ctx.strokeStyle = '#c9d3dd'; ctx.lineWidth = s * 0.08;
+    ctx.beginPath(); ctx.moveTo(-s * 0.02, -s * 0.34); ctx.lineTo(-s * 0.02, -s * 0.46); ctx.stroke();
+  } else if (id === 'newpads') {
+    ctx.fillStyle = '#c8b070';
+    roundRect(ctx, -s * 0.34, -s * 0.22, s * 0.30, s * 0.44, s * 0.06); ctx.fill();
+    roundRect(ctx, s * 0.04, -s * 0.22, s * 0.30, s * 0.44, s * 0.06); ctx.fill();
+    ctx.fillStyle = '#5a4a3a';
+    roundRect(ctx, -s * 0.30, -s * 0.16, s * 0.22, s * 0.32, s * 0.04); ctx.fill();
+    roundRect(ctx, s * 0.08, -s * 0.16, s * 0.22, s * 0.32, s * 0.04); ctx.fill();
+  } else if (id === 'newoil') {
+    ctx.fillStyle = '#6b4a12';
+    roundRect(ctx, -s * 0.22, -s * 0.18, s * 0.44, s * 0.58, s * 0.10); ctx.fill();
+    ctx.fillStyle = '#d0b040';
+    roundRect(ctx, -s * 0.09, -s * 0.34, s * 0.18, s * 0.18, s * 0.04); ctx.fill();
+    ctx.strokeStyle = 'rgba(240,220,160,0.9)'; ctx.lineWidth = s * 0.05;
+    ctx.beginPath(); ctx.moveTo(-s * 0.10, s * 0.06); ctx.lineTo(s * 0.10, s * 0.06); ctx.stroke();
   } else if (id === 'start') {
     ctx.fillStyle = '#e04a30';
     ctx.beginPath(); ctx.arc(0, 0, s * 0.44, 0, Math.PI * 2); ctx.fill();
